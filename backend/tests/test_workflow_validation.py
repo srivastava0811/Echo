@@ -1,0 +1,79 @@
+"""Tests for authoritative WorkflowDefinition validation and cross-field rules."""
+
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+EXAMPLES_DIR = Path(__file__).resolve().parent.parent.parent / "shared" / "examples"
+
+
+def _load_sample_workflow() -> dict:
+    path = EXAMPLES_DIR / "product_catalog_search.workflow.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_valid_representative_workflow_passes(client: TestClient) -> None:
+    payload = _load_sample_workflow()
+    resp = client.post("/api/v1/workflows/validate", json=payload)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["valid"] is True
+    assert body["workflow_id"] == "wf_product_search"
+    assert body["step_count"] == 2
+    assert body["input_count"] == 1
+
+
+def test_rejects_invalid_next_step_reference(client: TestClient) -> None:
+    payload = _load_sample_workflow()
+    payload["steps"][0]["next_step"] = "step_999"
+
+    resp = client.post("/api/v1/workflows/validate", json=payload)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["valid"] is False
+    assert any("step_999" in err for err in body["errors"])
+
+
+def test_rejects_undeclared_input_variable_reference(client: TestClient) -> None:
+    payload = _load_sample_workflow()
+    payload["steps"][1]["parameters"]["value"] = "{{inputs.missing_var}}"
+
+    resp = client.post("/api/v1/workflows/validate", json=payload)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["valid"] is False
+    assert any("missing_var" in err for err in body["errors"])
+
+
+def test_rejects_cycles_in_linear_workflow(client: TestClient) -> None:
+    payload = _load_sample_workflow()
+    payload["steps"][1]["next_step"] = "step_001"
+
+    resp = client.post("/api/v1/workflows/validate", json=payload)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["valid"] is False
+    assert any("Cycle detected" in err for err in body["errors"])
+
+
+def test_rejects_arbitrary_template_or_script_expressions(client: TestClient) -> None:
+    payload = _load_sample_workflow()
+    payload["steps"][1]["parameters"]["value"] = "{{process.exit(1)}}"
+
+    resp = client.post("/api/v1/workflows/validate", json=payload)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["valid"] is False
+    assert any("unsupported template expression" in err for err in body["errors"])
+
+
+def test_rejects_external_domain_navigation(client: TestClient) -> None:
+    payload = _load_sample_workflow()
+    payload["steps"][0]["parameters"]["url"] = "https://untrusted.example.com"
+
+    resp = client.post("/api/v1/workflows/validate", json=payload)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["valid"] is False
+    assert any("allowed_domains" in err for err in body["errors"])

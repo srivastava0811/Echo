@@ -1,0 +1,628 @@
+{
+  "$defs": {
+    "BrowserEvent": {
+      "additionalProperties": false,
+      "description": "Single sanitized browser interaction event.",
+      "properties": {
+        "element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementMetadata"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "page_title": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Title"
+        },
+        "page_url": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "title": "Page Url",
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/$defs/RecordedEventParameters"
+        },
+        "recording_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Recording Id",
+          "type": "string"
+        },
+        "selectors": {
+          "items": {
+            "$ref": "#/$defs/ElementSelector"
+          },
+          "maxItems": 12,
+          "title": "Selectors",
+          "type": "array"
+        },
+        "semantic_context": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Semantic Context"
+        },
+        "sequence_number": {
+          "minimum": 1,
+          "title": "Sequence Number",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/BrowserEventType"
+        }
+      },
+      "required": [
+        "id",
+        "recording_id",
+        "sequence_number",
+        "timestamp",
+        "type",
+        "page_url"
+      ],
+      "title": "BrowserEvent",
+      "type": "object"
+    },
+    "BrowserEventType": {
+      "description": "Supported browser interaction event types for Phase 1 recording.",
+      "enum": [
+        "click",
+        "input",
+        "select",
+        "checkbox",
+        "radio",
+        "navigate",
+        "submit",
+        "scroll"
+      ],
+      "title": "BrowserEventType",
+      "type": "string"
+    },
+    "ElementMetadata": {
+      "additionalProperties": false,
+      "description": "Sanitized DOM element metadata captured during user demonstration.",
+      "properties": {
+        "accessible_name": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accessible Name"
+        },
+        "associated_label": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Associated Label"
+        },
+        "element_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Element Id"
+        },
+        "input_type": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Type"
+        },
+        "name_attr": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name Attr"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParentElementSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "placeholder": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Placeholder"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "selectors": {
+          "items": {
+            "$ref": "#/$defs/ElementSelector"
+          },
+          "maxItems": 12,
+          "title": "Selectors",
+          "type": "array"
+        },
+        "surrounding_context": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Surrounding Context"
+        },
+        "tag_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Tag Name",
+          "type": "string"
+        },
+        "test_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Test Id"
+        },
+        "visible_text": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visible Text"
+        }
+      },
+      "required": [
+        "tag_name"
+      ],
+      "title": "ElementMetadata",
+      "type": "object"
+    },
+    "ElementSelector": {
+      "additionalProperties": false,
+      "description": "A single candidate locator for targeting a DOM element.",
+      "properties": {
+        "confidence": {
+          "default": 0.8,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "type": {
+          "$ref": "#/$defs/SelectorType"
+        },
+        "value": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "ElementSelector",
+      "type": "object"
+    },
+    "ParentElementSummary": {
+      "additionalProperties": false,
+      "description": "Lightweight summary of the immediate meaningful parent element.",
+      "properties": {
+        "accessible_name": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accessible Name"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "tag_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Tag Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag_name"
+      ],
+      "title": "ParentElementSummary",
+      "type": "object"
+    },
+    "RecordedEventParameters": {
+      "additionalProperties": false,
+      "description": "Structured action parameters captured alongside a browser event.",
+      "properties": {
+        "button": {
+          "anyOf": [
+            {
+              "enum": [
+                "left",
+                "middle",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Button"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "scroll_direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "up",
+                "down",
+                "left",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scroll Direction"
+        },
+        "scroll_x": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scroll X"
+        },
+        "scroll_y": {
+          "anyOf": [
+            {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scroll Y"
+        },
+        "selected_label": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Label"
+        },
+        "selected_value": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Value"
+        },
+        "submit_method": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Submit Method"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "title": "RecordedEventParameters",
+      "type": "object"
+    },
+    "SelectorType": {
+      "description": "Supported locator strategies ordered from semantic to structural.",
+      "enum": [
+        "role",
+        "label",
+        "test_id",
+        "placeholder",
+        "text",
+        "css"
+      ],
+      "title": "SelectorType",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Payload submitted from the Chrome extension after user review.",
+  "properties": {
+    "authorized_origin": {
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Authorized Origin",
+      "type": "string"
+    },
+    "completed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Completed At"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "duration_ms": {
+      "maximum": 86400000,
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "integer"
+    },
+    "events": {
+      "items": {
+        "$ref": "#/$defs/BrowserEvent"
+      },
+      "minItems": 1,
+      "title": "Events",
+      "type": "array"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "name": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "start_url": {
+      "maxLength": 2048,
+      "minLength": 1,
+      "title": "Start Url",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "user_confirmed_submission": {
+      "default": false,
+      "title": "User Confirmed Submission",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "authorized_origin",
+    "start_url",
+    "started_at",
+    "duration_ms",
+    "events"
+  ],
+  "title": "RecordingCreateRequest",
+  "type": "object"
+}

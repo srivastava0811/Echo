@@ -1,0 +1,44 @@
+{
+  "$defs": {
+    "SelectorType": {
+      "description": "Supported locator strategies ordered from semantic to structural.",
+      "enum": [
+        "role",
+        "label",
+        "test_id",
+        "placeholder",
+        "text",
+        "css"
+      ],
+      "title": "SelectorType",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A single candidate locator for targeting a DOM element.",
+  "properties": {
+    "confidence": {
+      "default": 0.8,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "type": {
+      "$ref": "#/$defs/SelectorType"
+    },
+    "value": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Value",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "value"
+  ],
+  "title": "ElementSelector",
+  "type": "object"
+}

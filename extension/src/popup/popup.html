@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Echo Recorder</title>
+  <link rel="stylesheet" href="./popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span id="brand-mark" class="brand-icon" aria-hidden="true"></span>
+        <div>
+          <h1>Echo</h1>
+          <span id="status-pill" class="status-pill" data-status="idle">Idle</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="backend-badge" class="conn-dot" title="Checking backend API">API</span>
+        <button
+          id="theme-toggle-btn"
+          type="button"
+          class="icon-btn"
+          title="Switch theme"
+          aria-label="Switch theme"
+        ></button>
+        <a
+          id="dashboard-link"
+          href="http://localhost:3100"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="icon-btn"
+          title="Open Echo Console"
+          aria-label="Open Echo Console"
+        ></a>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- Idle State -->
+      <section id="view-idle" class="view">
+        <div class="surface-block">
+          <div class="row-between">
+            <span class="meta-label">Active Tab</span>
+            <span id="auth-pill" class="chip chip-neutral">Checking</span>
+          </div>
+          <p id="active-site-value" class="mono site-box">Checking current tab...</p>
+        </div>
+
+        <div class="field">
+          <label for="recording-name-input">Recording Name</label>
+          <input
+            id="recording-name-input"
+            type="text"
+            maxlength="160"
+            placeholder="Product Catalog Recording"
+          />
+        </div>
+
+        <div class="btn-col">
+          <button id="start-btn" type="button" class="btn btn-primary full-width">
+            Start Recording
+          </button>
+          <a
+            id="open-demo-link"
+            href="http://localhost:8080"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-secondary full-width hidden"
+          >
+            Open Demo Catalog (localhost:8080)
+          </a>
+        </div>
+
+        <p id="idle-guidance" class="hint-text">
+          Manual capture only. Passwords, hidden inputs, tokens, and unrecognized fields are excluded automatically.
+        </p>
+      </section>
+
+      <!-- Recording & Paused State -->
+      <section id="view-active" class="view hidden">
+        <div class="surface-block">
+          <div class="row-between">
+            <div class="rec-badge">
+              <span class="rec-dot" id="active-rec-dot"></span>
+              <span id="active-rec-label">Recording</span>
+            </div>
+            <span id="active-origin-chip" class="mono meta-chip">localhost:8080</span>
+          </div>
+
+          <div class="hairline-grid two-col" style="margin-top: 12px;">
+            <div class="grid-cell">
+              <span class="meta-label">Elapsed</span>
+              <div id="duration-value" class="metric-value mono">00:00</div>
+            </div>
+            <div class="grid-cell">
+              <span class="meta-label">Captured Events</span>
+              <div id="event-count-value" class="metric-value mono">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="pause-btn" type="button" class="btn btn-secondary"></button>
+          <button id="resume-btn" type="button" class="btn btn-primary hidden"></button>
+          <button id="stop-btn" type="button" class="btn btn-danger"></button>
+        </div>
+        <button id="cancel-btn" type="button" class="btn btn-ghost full-width">
+          Cancel Session
+        </button>
+      </section>
+
+      <!-- Completed / Review State -->
+      <section id="view-completed" class="view hidden">
+        <div class="hairline-grid three-col">
+          <div class="grid-cell">
+            <span class="meta-label">Events</span>
+            <strong id="review-event-count" class="mono cell-strong">0</strong>
+          </div>
+          <div class="grid-cell">
+            <span class="meta-label">Duration</span>
+            <strong id="review-duration" class="mono cell-strong">00:00</strong>
+          </div>
+          <div class="grid-cell">
+            <span class="meta-label">Status</span>
+            <strong id="review-status-label" class="cell-strong">Ready</strong>
+          </div>
+        </div>
+
+        <div id="submitted-banner" class="banner banner-success hidden"></div>
+
+        <div id="review-controls" class="review-block">
+          <div class="row-between">
+            <h2 class="section-title">Sanitized Event Review</h2>
+            <button id="toggle-review-btn" type="button" class="link-btn">Hide</button>
+          </div>
+
+          <div id="events-list" class="events-list"></div>
+
+          <label class="confirm-row" for="confirm-submit-checkbox">
+            <input id="confirm-submit-checkbox" type="checkbox" />
+            <span>I reviewed these sanitized events and confirm submission to the local Echo backend.</span>
+          </label>
+
+          <div class="btn-row">
+            <button id="discard-btn" type="button" class="btn btn-ghost"></button>
+            <button id="submit-btn" type="button" class="btn btn-primary" disabled></button>
+          </div>
+        </div>
+
+        <button id="clear-btn" type="button" class="btn btn-secondary full-width hidden">
+          New Recording
+        </button>
+      </section>
+
+      <!-- Error State -->
+      <section id="view-error" class="view hidden">
+        <div class="banner banner-error" role="alert">
+          <strong class="banner-title">Recording Error</strong>
+          <p id="error-message-text" class="banner-body"></p>
+        </div>
+
+        <div class="btn-row">
+          <button id="retry-submit-btn" type="button" class="btn btn-primary hidden">
+            Retry Submission
+          </button>
+          <button id="error-reset-btn" type="button" class="btn btn-secondary">
+            Reset Session
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="./popup.ts"></script>
+</body>
+</html>

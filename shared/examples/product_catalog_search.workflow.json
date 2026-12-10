@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "id": "wf_product_search",
+  "version": 1,
+  "name": "Product Catalog Search",
+  "description": "Search a product catalog.",
+  "status": "draft",
+  "inputs": [
+    {
+      "id": "product",
+      "name": "Product Name",
+      "type": "string",
+      "required": true,
+      "default": "Laptop"
+    }
+  ],
+  "outputs": [],
+  "permissions": {
+    "allowed_domains": ["localhost"],
+    "allow_external_navigation": false,
+    "require_consequential_action_approval": true
+  },
+  "settings": {
+    "browser": "chromium",
+    "execution_mode": "headed",
+    "timeout_ms": 10000,
+    "max_retries": 2,
+    "self_healing": true
+  },
+  "steps": [
+    {
+      "id": "step_001",
+      "type": "navigate",
+      "name": "Open catalog",
+      "intent": "Access the demonstration catalog",
+      "parameters": {
+        "url": "http://localhost:8080"
+      },
+      "next_step": "step_002"
+    },
+    {
+      "id": "step_002",
+      "type": "fill",
+      "name": "Enter product name",
+      "intent": "Search for the requested product",
+      "target": {
+        "role": "textbox",
+        "accessible_name": "Search products",
+        "selectors": [
+          {
+            "type": "css",
+            "value": "#product-search"
+          }
+        ],
+        "semantic_context": "Product catalog search input"
+      },
+      "parameters": {
+        "value": "{{inputs.product}}"
+      },
+      "next_step": null
+    }
+  ]
+}

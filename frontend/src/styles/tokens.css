@@ -1,0 +1,37 @@
+/* Echo Obsidian Precision — Structural Design Tokens */
+
+:root {
+  /* 4px-based spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Layout dimensions */
+  --sidebar-width-expanded: 232px;
+  --sidebar-width-collapsed: 60px;
+  --header-height: 54px;
+
+  /* Border radii */
+  --radius-button: 6px;
+  --radius-input: 6px;
+  --radius-panel: 10px;
+  --radius-modal: 14px;
+
+  /* Glassmorphism blur tiers */
+  --blur-compact: 10px;
+  --blur-standard: 14px;
+  --blur-elevated: 20px;
+
+  /* Z-index hierarchy */
+  --z-header: 30;
+  --z-drawer: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+  --z-tooltip: 70;
+}

@@ -1,0 +1,89 @@
+/* Echo Obsidian Precision — Extension Design Tokens (Light & Dark) */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-app: #F8F8FA;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #EEEEF3;
+  --bg-hover: #E7E7ED;
+  --border-primary: #DDDDE5;
+  --border-strong: #C5C5D0;
+
+  --accent: #7C3AED;
+  --accent-hover: #6D28D9;
+  --accent-text: #6D28D9;
+  --accent-btn-bg: #7C3AED;
+  --accent-btn-hover: #6D28D9;
+  --accent-btn-fg: #FFFFFF;
+  --accent-subtle-bg: rgba(124, 58, 237, 0.09);
+  --accent-subtle-border: rgba(124, 58, 237, 0.28);
+
+  --text-primary: #18181B;
+  --text-secondary: #52525B;
+  --text-muted: #71717A;
+
+  --status-success: #047857;
+  --status-success-bg: rgba(4, 120, 87, 0.09);
+  --status-success-border: rgba(4, 120, 87, 0.28);
+
+  --status-warning: #B45309;
+  --status-warning-bg: rgba(180, 83, 9, 0.09);
+  --status-warning-border: rgba(180, 83, 9, 0.28);
+
+  --status-error: #DC2626;
+  --status-error-bg: rgba(220, 38, 38, 0.09);
+  --status-error-border: rgba(220, 38, 38, 0.28);
+
+  --status-info: #2563EB;
+  --status-info-bg: rgba(37, 99, 235, 0.09);
+  --status-info-border: rgba(37, 99, 235, 0.28);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-app: #0C0C0F;
+  --bg-surface: #141419;
+  --bg-elevated: #1D1D24;
+  --bg-hover: #23232B;
+  --border-primary: #2B2B35;
+  --border-strong: #3B3B46;
+
+  --accent: #8B5CF6;
+  --accent-hover: #A78BFA;
+  --accent-text: #A78BFA;
+  --accent-btn-bg: #7C3AED;
+  --accent-btn-hover: #8B5CF6;
+  --accent-btn-fg: #FFFFFF;
+  --accent-subtle-bg: rgba(139, 92, 246, 0.14);
+  --accent-subtle-border: rgba(139, 92, 246, 0.35);
+
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #85858F;
+
+  --status-success: #34D399;
+  --status-success-bg: rgba(52, 211, 153, 0.12);
+  --status-success-border: rgba(52, 211, 153, 0.32);
+
+  --status-warning: #FBBF24;
+  --status-warning-bg: rgba(251, 191, 36, 0.12);
+  --status-warning-border: rgba(251, 191, 36, 0.32);
+
+  --status-error: #F87171;
+  --status-error-bg: rgba(248, 113, 113, 0.12);
+  --status-error-border: rgba(248, 113, 113, 0.32);
+
+  --status-info: #60A5FA;
+  --status-info-bg: rgba(96, 165, 250, 0.12);
+  --status-info-border: rgba(96, 165, 250, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

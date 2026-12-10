@@ -1,0 +1,198 @@
+{
+  "$defs": {
+    "ExecutionStatus": {
+      "description": "Execution lifecycle state.",
+      "enum": [
+        "pending",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "awaiting_approval"
+      ],
+      "title": "ExecutionStatus",
+      "type": "string"
+    },
+    "StepExecutionResult": {
+      "additionalProperties": false,
+      "description": "Execution outcome for an individual workflow step.",
+      "properties": {
+        "attempts": {
+          "default": 1,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "duration_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "error_message": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Message"
+        },
+        "recovery_tier_used": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recovery Tier Used"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ExecutionStatus"
+        },
+        "step_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "status",
+        "started_at"
+      ],
+      "title": "StepExecutionResult",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Complete execution outcome for a workflow run.",
+  "properties": {
+    "completed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Completed At"
+    },
+    "duration_ms": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "integer"
+    },
+    "error_summary": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Summary"
+    },
+    "execution_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Execution Id",
+      "type": "string"
+    },
+    "outputs": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Outputs",
+      "type": "object"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/ExecutionStatus"
+    },
+    "step_results": {
+      "items": {
+        "$ref": "#/$defs/StepExecutionResult"
+      },
+      "title": "Step Results",
+      "type": "array"
+    },
+    "workflow_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Workflow Id",
+      "type": "string"
+    },
+    "workflow_version": {
+      "minimum": 1,
+      "title": "Workflow Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "execution_id",
+    "workflow_id",
+    "workflow_version",
+    "status",
+    "started_at"
+  ],
+  "title": "ExecutionResult",
+  "type": "object"
+}

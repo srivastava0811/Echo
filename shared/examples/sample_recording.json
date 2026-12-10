@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "id": "rec_demo_catalog_001",
+  "name": "Product Catalog Search Demo",
+  "description": "Sample sanitized recording demonstrating search and category filtering on the local catalog.",
+  "authorized_origin": "http://localhost:8080",
+  "start_url": "http://localhost:8080/",
+  "started_at": "2026-12-10T09:00:00Z",
+  "completed_at": "2026-12-10T09:00:18Z",
+  "duration_ms": 18000,
+  "user_confirmed_submission": true,
+  "events": [
+    {
+      "id": "evt_001",
+      "recording_id": "rec_demo_catalog_001",
+      "sequence_number": 1,
+      "timestamp": "2026-12-10T09:00:01Z",
+      "type": "navigate",
+      "page_url": "http://localhost:8080/",
+      "page_title": "Echo Demo — Product Catalog",
+      "parameters": {
+        "url": "http://localhost:8080/"
+      },
+      "semantic_context": "Opened demonstration product catalog"
+    },
+    {
+      "id": "evt_002",
+      "recording_id": "rec_demo_catalog_001",
+      "sequence_number": 2,
+      "timestamp": "2026-12-10T09:00:05Z",
+      "type": "input",
+      "page_url": "http://localhost:8080/",
+      "page_title": "Echo Demo — Product Catalog",
+      "element": {
+        "tag_name": "input",
+        "element_id": "product-search",
+        "role": "searchbox",
+        "accessible_name": "Search products",
+        "associated_label": "Search products",
+        "placeholder": "Search hardware, monitors, audio...",
+        "input_type": "search",
+        "name_attr": "q",
+        "test_id": "product-search-input",
+        "surrounding_context": "Catalog search toolbar",
+        "parent": {
+          "tag_name": "form",
+          "id": "catalog-search-form",
+          "role": "search"
+        }
+      },
+      "selectors": [
+        { "type": "test_id", "value": "product-search-input", "confidence": 0.98 },
+        { "type": "role", "value": "searchbox[name=\"Search products\"]", "confidence": 0.95 },
+        { "type": "label", "value": "Search products", "confidence": 0.9 },
+        { "type": "css", "value": "#product-search", "confidence": 0.88 }
+      ],
+      "parameters": {
+        "value": "Laptop"
+      },
+      "semantic_context": "Entered search query in catalog search field"
+    },
+    {
+      "id": "evt_003",
+      "recording_id": "rec_demo_catalog_001",
+      "sequence_number": 3,
+      "timestamp": "2026-12-10T09:00:08Z",
+      "type": "select",
+      "page_url": "http://localhost:8080/",
+      "page_title": "Echo Demo — Product Catalog",
+      "element": {
+        "tag_name": "select",
+        "element_id": "category-filter",
+        "role": "combobox",
+        "accessible_name": "Category",
+        "associated_label": "Category",
+        "name_attr": "category",
+        "test_id": "category-filter-select",
+        "surrounding_context": "Catalog filter controls"
+      },
+      "selectors": [
+        { "type": "test_id", "value": "category-filter-select", "confidence": 0.98 },
+        { "type": "label", "value": "Category", "confidence": 0.9 },
+        { "type": "css", "value": "#category-filter", "confidence": 0.88 }
+      ],
+      "parameters": {
+        "selected_value": "laptops",
+        "selected_label": "Laptops"
+      },
+      "semantic_context": "Filtered catalog by Laptops category"
+    },
+    {
+      "id": "evt_004",
+      "recording_id": "rec_demo_catalog_001",
+      "sequence_number": 4,
+      "timestamp": "2026-12-10T09:00:11Z",
+      "type": "click",
+      "page_url": "http://localhost:8080/",
+      "page_title": "Echo Demo — Product Catalog",
+      "element": {
+        "tag_name": "button",
+        "element_id": "search-submit-btn",
+        "role": "button",
+        "accessible_name": "Search",
+        "visible_text": "Search",
+        "test_id": "product-search-submit",
+        "surrounding_context": "Catalog search toolbar"
+      },
+      "selectors": [
+        { "type": "test_id", "value": "product-search-submit", "confidence": 0.98 },
+        { "type": "role", "value": "button[name=\"Search\"]", "confidence": 0.95 },
+        { "type": "css", "value": "#search-submit-btn", "confidence": 0.88 }
+      ],
+      "parameters": {
+        "button": "left"
+      },
+      "semantic_context": "Submitted product catalog search"
+    }
+  ]
+}

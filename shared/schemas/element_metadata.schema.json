@@ -1,0 +1,266 @@
+{
+  "$defs": {
+    "ElementSelector": {
+      "additionalProperties": false,
+      "description": "A single candidate locator for targeting a DOM element.",
+      "properties": {
+        "confidence": {
+          "default": 0.8,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "type": {
+          "$ref": "#/$defs/SelectorType"
+        },
+        "value": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "ElementSelector",
+      "type": "object"
+    },
+    "ParentElementSummary": {
+      "additionalProperties": false,
+      "description": "Lightweight summary of the immediate meaningful parent element.",
+      "properties": {
+        "accessible_name": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accessible Name"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "tag_name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Tag Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag_name"
+      ],
+      "title": "ParentElementSummary",
+      "type": "object"
+    },
+    "SelectorType": {
+      "description": "Supported locator strategies ordered from semantic to structural.",
+      "enum": [
+        "role",
+        "label",
+        "test_id",
+        "placeholder",
+        "text",
+        "css"
+      ],
+      "title": "SelectorType",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Sanitized DOM element metadata captured during user demonstration.",
+  "properties": {
+    "accessible_name": {
+      "anyOf": [
+        {
+          "maxLength": 240,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Accessible Name"
+    },
+    "associated_label": {
+      "anyOf": [
+        {
+          "maxLength": 240,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Associated Label"
+    },
+    "element_id": {
+      "anyOf": [
+        {
+          "maxLength": 160,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Element Id"
+    },
+    "input_type": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Input Type"
+    },
+    "name_attr": {
+      "anyOf": [
+        {
+          "maxLength": 160,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name Attr"
+    },
+    "parent": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ParentElementSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "placeholder": {
+      "anyOf": [
+        {
+          "maxLength": 240,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Placeholder"
+    },
+    "role": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Role"
+    },
+    "selectors": {
+      "items": {
+        "$ref": "#/$defs/ElementSelector"
+      },
+      "maxItems": 12,
+      "title": "Selectors",
+      "type": "array"
+    },
+    "surrounding_context": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Surrounding Context"
+    },
+    "tag_name": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Tag Name",
+      "type": "string"
+    },
+    "test_id": {
+      "anyOf": [
+        {
+          "maxLength": 160,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Test Id"
+    },
+    "visible_text": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Visible Text"
+    }
+  },
+  "required": [
+    "tag_name"
+  ],
+  "title": "ElementMetadata",
+  "type": "object"
+}

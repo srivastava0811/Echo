@@ -1,0 +1,191 @@
+/* Echo Obsidian Precision — Light & Dark Semantic Themes */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core surfaces */
+  --bg-app: #F8F8FA;
+  --bg-sidebar: #F0F0F4;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #EEEEF3;
+  --bg-hover: #E7E7ED;
+
+  /* Borders */
+  --border-primary: #DDDDE5;
+  --border-strong: #C5C5D0;
+
+  /* Brand & primary interactive accent (WCAG AA button contrast >= 4.5:1) */
+  --accent: #7C3AED;
+  --accent-hover: #6D28D9;
+  --accent-text: #6D28D9;
+  --accent-button-bg: #7C3AED;
+  --accent-button-hover: #6D28D9;
+  --accent-button-fg: #FFFFFF;
+  --accent-subtle-bg: rgba(124, 58, 237, 0.09);
+  --accent-subtle-border: rgba(124, 58, 237, 0.28);
+  --focus-ring: #7C3AED;
+
+  /* Typography */
+  --text-primary: #18181B;
+  --text-secondary: #52525B;
+  --text-muted: #71717A;
+
+  /* Semantic statuses */
+  --status-success: #047857;
+  --status-success-bg: rgba(4, 120, 87, 0.09);
+  --status-success-border: rgba(4, 120, 87, 0.26);
+
+  --status-warning: #B45309;
+  --status-warning-bg: rgba(180, 83, 9, 0.09);
+  --status-warning-border: rgba(180, 83, 9, 0.26);
+
+  --status-error: #DC2626;
+  --status-error-bg: rgba(220, 38, 38, 0.09);
+  --status-error-border: rgba(220, 38, 38, 0.26);
+
+  --status-info: #2563EB;
+  --status-info-bg: rgba(37, 99, 235, 0.09);
+  --status-info-border: rgba(37, 99, 235, 0.26);
+
+  --status-neutral: #52525B;
+  --status-neutral-bg: #EEEEF3;
+  --status-neutral-border: #DDDDE5;
+
+  /* Translucent glass surfaces */
+  --glass-header-bg: rgba(248, 248, 250, 0.84);
+  --glass-popover-bg: rgba(255, 255, 255, 0.90);
+  --glass-dialog-bg: rgba(255, 255, 255, 0.95);
+  --backdrop-scrim: rgba(24, 24, 27, 0.42);
+  --shadow-elevated: 0 14px 36px rgba(24, 24, 27, 0.12), 0 2px 6px rgba(24, 24, 27, 0.06);
+  --shadow-subtle: 0 2px 8px rgba(24, 24, 27, 0.05);
+
+  /* Syntax highlighting tokens */
+  --json-key: #6D28D9;
+  --json-string: #047857;
+  --json-number: #2563EB;
+  --json-boolean: #B45309;
+  --json-null: #71717A;
+  --json-punctuation: #71717A;
+
+  /* Future Workflow & Agent Execution Canvas tokens */
+  --canvas-bg: #F4F4F7;
+  --canvas-grid-dot: #D1D1DC;
+  --canvas-node-bg: #FFFFFF;
+  --canvas-node-border: #DDDDE5;
+  --canvas-edge: #A1A1B0;
+  --canvas-edge-active: #7C3AED;
+  --canvas-cat-teal: #0D9488;
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core surfaces */
+  --bg-app: #0C0C0F;
+  --bg-sidebar: #101014;
+  --bg-surface: #141419;
+  --bg-elevated: #1D1D24;
+  --bg-hover: #23232B;
+
+  /* Borders */
+  --border-primary: #2B2B35;
+  --border-strong: #3B3B46;
+
+  /* Brand & primary interactive accent */
+  --accent: #8B5CF6;
+  --accent-hover: #A78BFA;
+  --accent-text: #A78BFA;
+  --accent-button-bg: #7C3AED;
+  --accent-button-hover: #8B5CF6;
+  --accent-button-fg: #FFFFFF;
+  --accent-subtle-bg: rgba(139, 92, 246, 0.14);
+  --accent-subtle-border: rgba(139, 92, 246, 0.35);
+  --focus-ring: #A78BFA;
+
+  /* Typography */
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #85858F;
+
+  /* Semantic statuses */
+  --status-success: #34D399;
+  --status-success-bg: rgba(52, 211, 153, 0.12);
+  --status-success-border: rgba(52, 211, 153, 0.32);
+
+  --status-warning: #FBBF24;
+  --status-warning-bg: rgba(251, 191, 36, 0.12);
+  --status-warning-border: rgba(251, 191, 36, 0.32);
+
+  --status-error: #F87171;
+  --status-error-bg: rgba(248, 113, 113, 0.12);
+  --status-error-border: rgba(248, 113, 113, 0.32);
+
+  --status-info: #60A5FA;
+  --status-info-bg: rgba(96, 165, 250, 0.12);
+  --status-info-border: rgba(96, 165, 250, 0.32);
+
+  --status-neutral: #A1A1AA;
+  --status-neutral-bg: #1D1D24;
+  --status-neutral-border: #2B2B35;
+
+  /* Translucent glass surfaces */
+  --glass-header-bg: rgba(12, 12, 15, 0.82);
+  --glass-popover-bg: rgba(20, 20, 25, 0.90);
+  --glass-dialog-bg: rgba(20, 20, 25, 0.94);
+  --backdrop-scrim: rgba(0, 0, 0, 0.65);
+  --shadow-elevated: 0 20px 44px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --shadow-subtle: 0 4px 14px rgba(0, 0, 0, 0.28);
+
+  /* Syntax highlighting tokens */
+  --json-key: #A78BFA;
+  --json-string: #34D399;
+  --json-number: #60A5FA;
+  --json-boolean: #FBBF24;
+  --json-null: #85858F;
+  --json-punctuation: #85858F;
+
+  /* Future Workflow & Agent Execution Canvas tokens */
+  --canvas-bg: #0C0C0F;
+  --canvas-grid-dot: #2B2B35;
+  --canvas-node-bg: #141419;
+  --canvas-node-border: #2B2B35;
+  --canvas-edge: #3B3B46;
+  --canvas-edge-active: #8B5CF6;
+  --canvas-cat-teal: #2DD4BF;
+}
+
+/* Moderate glassmorphism helpers with solid surface fallbacks */
+.glass-header {
+  background-color: var(--bg-app);
+  background-color: var(--glass-header-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-popover {
+  background-color: var(--bg-surface);
+  background-color: var(--glass-popover-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-elevated);
+}
+
+.glass-dialog {
+  background-color: var(--bg-surface);
+  background-color: var(--glass-dialog-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--shadow-elevated);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-header {
+    background-color: var(--bg-app);
+  }
+  .glass-popover,
+  .glass-dialog {
+    background-color: var(--bg-surface);
+  }
+}

@@ -1,0 +1,80 @@
+"""Workflow action types, parameters, and validation conditions."""
+
+from enum import Enum
+import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.schemas.selector import ElementSelector
+
+_DANGEROUS_SCHEMES = ("javascript:", "data:text/html", "vbscript:", "file:")
+_SCRIPT_TAG_RE = re.compile(r"<\s*script\b", re.IGNORECASE)
+
+
+class WorkflowActionType(str, Enum):
+    """Supported deterministic browser actions in Echo workflows."""
+
+    NAVIGATE = "navigate"
+    CLICK = "click"
+    FILL = "fill"
+    SELECT = "select"
+    CHECK = "check"
+    UNCHECK = "uncheck"
+    RADIO = "radio"
+    SUBMIT = "submit"
+    SCROLL = "scroll"
+    WAIT = "wait"
+    EXTRACT = "extract"
+
+
+class ValidationConditionType(str, Enum):
+    """Post-step validation assertion types."""
+
+    URL_CONTAINS = "url_contains"
+    URL_EQUALS = "url_equals"
+    ELEMENT_VISIBLE = "element_visible"
+    ELEMENT_TEXT_CONTAINS = "element_text_contains"
+    ELEMENT_VALUE_EQUALS = "element_value_equals"
+
+
+class ValidationCondition(BaseModel):
+    """Expected condition checked after executing a workflow step."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    type: ValidationConditionType
+    expected: str = Field(min_length=1, max_length=500)
+    target_selector: ElementSelector | None = None
+    timeout_ms: int = Field(default=5000, ge=100, le=60000)
+
+
+class ActionParameters(BaseModel):
+    """Strictly typed parameters for workflow step actions."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    url: str | None = Field(default=None, max_length=2048)
+    value: str | None = Field(default=None, max_length=2000)
+    option_value: str | None = Field(default=None, max_length=500)
+    option_label: str | None = Field(default=None, max_length=500)
+    checked: bool | None = None
+    scroll_x: int | None = Field(default=None, ge=-50000, le=50000)
+    scroll_y: int | None = Field(default=None, ge=-50000, le=50000)
+    direction: Literal["up", "down", "left", "right"] | None = None
+    wait_ms: int | None = Field(default=None, ge=0, le=60000)
+    attribute: str | None = Field(default=None, max_length=120)
+    output_key: str | None = Field(default=None, max_length=64)
+    button: Literal["left", "middle", "right"] | None = None
+
+    @model_validator(mode="after")
+    def reject_unsafe_values(self) -> "ActionParameters":
+        if self.url is not None:
+            lowered = self.url.strip().lower()
+            if any(lowered.startswith(scheme) for scheme in _DANGEROUS_SCHEMES):
+                raise ValueError("URL uses a disallowed or unsafe scheme.")
+        for field_name in ("value", "option_value", "option_label", "attribute"):
+            field_val = getattr(self, field_name)
+            if isinstance(field_val, str) and _SCRIPT_TAG_RE.search(field_val):
+                raise ValueError(f"Executable script tags are not permitted in {field_name}.")
+        return self

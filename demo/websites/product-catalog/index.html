@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Echo Demo — Product Catalog</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge">DEMO</span>
+        <div>
+          <h1>DevHardware Catalog</h1>
+          <p class="subtitle">Controlled local environment for Echo workflow recording</p>
+        </div>
+      </div>
+      <div class="header-meta" aria-label="Environment status">
+        <span class="status-pill">Synthetic Data Only</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="controls-panel" aria-label="Catalog search and filters">
+      <form id="catalog-search-form" class="search-form" role="search">
+        <div class="field-group search-field-group">
+          <label for="product-search">Search products</label>
+          <div class="search-input-row">
+            <input
+              id="product-search"
+              name="q"
+              type="search"
+              placeholder="Search hardware, laptops, monitors..."
+              aria-label="Search products"
+              data-testid="product-search-input"
+              autocomplete="off"
+            />
+            <button
+              id="search-submit-btn"
+              type="submit"
+              class="btn btn-primary"
+              data-testid="product-search-submit"
+            >
+              Search
+            </button>
+          </div>
+        </div>
+
+        <div class="filters-row">
+          <div class="field-group">
+            <label for="category-filter">Category</label>
+            <select
+              id="category-filter"
+              name="category"
+              aria-label="Category"
+              data-testid="category-filter-select"
+            >
+              <option value="all">All Categories</option>
+              <option value="laptops">Laptops</option>
+              <option value="monitors">Monitors</option>
+              <option value="audio">Audio</option>
+              <option value="peripherals">Peripherals</option>
+              <option value="networking">Networking</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="sort-by">Sort by</label>
+            <select
+              id="sort-by"
+              name="sort"
+              aria-label="Sort by"
+              data-testid="sort-by-select"
+            >
+              <option value="featured">Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="name-asc">Name: A to Z</option>
+            </select>
+          </div>
+
+          <div class="field-group checkbox-group">
+            <label class="checkbox-label" for="in-stock-checkbox">
+              <input
+                id="in-stock-checkbox"
+                name="in_stock"
+                type="checkbox"
+                data-testid="in-stock-checkbox"
+              />
+              <span>In-Stock Only</span>
+            </label>
+          </div>
+
+          <fieldset class="field-group radio-fieldset">
+            <legend>Layout</legend>
+            <div class="radio-row">
+              <label class="radio-label" for="layout-grid">
+                <input
+                  id="layout-grid"
+                  type="radio"
+                  name="view-density"
+                  value="grid"
+                  checked
+                  data-testid="layout-grid-radio"
+                />
+                <span>Grid View</span>
+              </label>
+              <label class="radio-label" for="layout-list">
+                <input
+                  id="layout-list"
+                  type="radio"
+                  name="view-density"
+                  value="list"
+                  data-testid="layout-list-radio"
+                />
+                <span>List View</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="field-group reset-group">
+            <button
+              id="reset-filters-btn"
+              type="button"
+              class="btn btn-secondary"
+              data-testid="reset-filters-button"
+            >
+              Reset Filters
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="results-section" aria-label="Search results">
+      <div class="results-header">
+        <p id="results-summary" class="results-summary" aria-live="polite" data-testid="results-summary">
+          Showing 0 products
+        </p>
+      </div>
+
+      <div id="product-results" class="product-grid" data-testid="product-results"></div>
+
+      <div id="empty-state" class="empty-state hidden" data-testid="catalog-empty-state">
+        <h2>No matching products</h2>
+        <p>Try adjusting your search query or clearing active category filters.</p>
+      </div>
+    </section>
+  </main>
+
+  <div
+    id="product-modal"
+    class="modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-title"
+    data-testid="product-detail-modal"
+  >
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span id="modal-category" class="category-chip"></span>
+          <h2 id="modal-title"></h2>
+        </div>
+        <button
+          id="close-modal-btn"
+          type="button"
+          class="btn btn-secondary"
+          aria-label="Close product details"
+          data-testid="close-modal-button"
+        >
+          Close
+        </button>
+      </div>
+      <p id="modal-description" class="modal-description"></p>
+      <div class="modal-footer">
+        <span id="modal-price" class="product-price"></span>
+        <span id="modal-stock" class="stock-badge"></span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/products.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

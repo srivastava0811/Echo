@@ -1,0 +1,27 @@
+-- =============================================================================
+-- Echo — Phase 2+ Planned Supabase / PostgreSQL Migration Reference
+-- =============================================================================
+-- NOTE: Phase 1 uses a local SQLite repository (backend/app/database/sqlite_repository.py)
+-- behind the RecordingRepository interface so no cloud database is required.
+-- This file documents the planned Phase 2 PostgreSQL schema for continuity.
+-- =============================================================================
+
+-- CREATE TABLE IF NOT EXISTS public.recordings (
+--     id TEXT PRIMARY KEY,
+--     schema_version TEXT NOT NULL,
+--     name TEXT NOT NULL,
+--     description TEXT,
+--     status TEXT NOT NULL,
+--     authorized_origin TEXT NOT NULL,
+--     start_url TEXT NOT NULL,
+--     started_at TIMESTAMPTZ NOT NULL,
+--     completed_at TIMESTAMPTZ,
+--     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+--     duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0),
+--     event_count INTEGER NOT NULL CHECK (event_count >= 0),
+--     processing_stats JSONB NOT NULL,
+--     events JSONB NOT NULL
+-- );
+--
+-- CREATE INDEX IF NOT EXISTS idx_recordings_created_at
+--     ON public.recordings (created_at DESC);
