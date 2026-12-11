@@ -1,0 +1,157 @@
+{
+  "$defs": {
+    "ExtractedOutput": {
+      "additionalProperties": false,
+      "description": "Structured output record with full source provenance.",
+      "properties": {
+        "extracted_at": {
+          "format": "date-time",
+          "title": "Extracted At",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "output_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Output Id",
+          "type": "string"
+        },
+        "output_type": {
+          "title": "Output Type",
+          "type": "string"
+        },
+        "source_step_id": {
+          "maxLength": 64,
+          "title": "Source Step Id",
+          "type": "string"
+        },
+        "source_url": {
+          "maxLength": 2048,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "valid": {
+          "default": true,
+          "title": "Valid",
+          "type": "boolean"
+        },
+        "validation_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Validation Error"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "output_id",
+        "name",
+        "output_type",
+        "source_url",
+        "source_step_id",
+        "extracted_at",
+        "value"
+      ],
+      "title": "ExtractedOutput",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Persisted validated output snapshot for future comparable change detection.",
+  "properties": {
+    "complete": {
+      "default": true,
+      "title": "Complete",
+      "type": "boolean"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "execution_id": {
+      "title": "Execution Id",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "input_fingerprint": {
+      "title": "Input Fingerprint",
+      "type": "string"
+    },
+    "output_schema_version": {
+      "default": "1.0.0",
+      "title": "Output Schema Version",
+      "type": "string"
+    },
+    "outputs": {
+      "items": {
+        "$ref": "#/$defs/ExtractedOutput"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
+    "sanitized_inputs": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "title": "Sanitized Inputs",
+      "type": "object"
+    },
+    "sources": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "workflow_id": {
+      "title": "Workflow Id",
+      "type": "string"
+    },
+    "workflow_version": {
+      "minimum": 1,
+      "title": "Workflow Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "workflow_id",
+    "workflow_version",
+    "execution_id",
+    "input_fingerprint",
+    "created_at"
+  ],
+  "title": "ResultSnapshot",
+  "type": "object"
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Echo Demo — AI Releases &amp; Announcements</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div>
+          <span class="brand-badge">ECHO DEMO · SCENARIO D</span>
+          <h1>AI Platform Announcements</h1>
+          <p class="subtitle">
+            Controlled deterministic newsroom feed supporting structured extraction and v1/v2 change snapshots.
+          </p>
+        </div>
+        <nav aria-label="Demo Navigation" class="nav-links">
+          <a href="./index.html" class="nav-link">Product Catalog</a>
+          <a href="./announcements.html" class="nav-link active">Announcements</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="controls-bar" aria-label="Announcement filters">
+        <div class="control-group search-group">
+          <label for="announcement-search">Search announcements</label>
+          <input
+            id="announcement-search"
+            type="search"
+            placeholder="Filter by keyword (e.g., Gemini, Multimodal)..."
+            data-testid="announcement-search-input"
+          />
+        </div>
+
+        <div class="control-group">
+          <label for="category-filter">Category</label>
+          <select id="category-filter" data-testid="announcement-category-select">
+            <option value="all">All Categories</option>
+            <option value="Models">Models</option>
+            <option value="Tooling">Tooling</option>
+            <option value="Safety">Safety</option>
+          </select>
+        </div>
+
+        <div class="control-group control-action">
+          <button
+            id="filter-submit-btn"
+            type="button"
+            class="primary-btn"
+            data-testid="announcement-filter-btn"
+          >
+            Apply Filters
+          </button>
+        </div>
+      </section>
+
+      <div class="results-meta" id="announcement-summary" data-testid="announcement-summary">
+        Loading dataset...
+      </div>
+
+      <section
+        id="announcements-list"
+        class="product-grid"
+        aria-label="Announcements list"
+        data-testid="announcements-list"
+      ></section>
+    </main>
+
+    <script src="./announcements.js"></script>
+  </body>
+</html>

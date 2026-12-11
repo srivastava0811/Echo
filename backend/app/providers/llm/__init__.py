@@ -1,11 +1,21 @@
-"""Replaceable LLM provider interface (Phase 2 — deferred)."""
+"""Replaceable LLM provider abstractions and implementations."""
 
-from abc import ABC, abstractmethod
+from app.providers.llm.base import (
+    BaseLLMProvider,
+    LLMProviderError,
+    LLMRequest,
+    LLMResponse,
+    estimate_cost_usd,
+)
+from app.providers.llm.gemini_provider import GeminiLLMProvider
+from app.providers.llm.mock_provider import MockLLMProvider
 
-
-class BaseLLMProvider(ABC):
-    """Abstract interface allowing Gemini or alternative providers to be swapped."""
-
-    @abstractmethod
-    async def generate_structured(self, prompt: str, schema: type) -> dict:
-        raise NotImplementedError("LLM providers are deferred to Phase 2.")
+__all__ = [
+    "BaseLLMProvider",
+    "GeminiLLMProvider",
+    "LLMProviderError",
+    "LLMRequest",
+    "LLMResponse",
+    "MockLLMProvider",
+    "estimate_cost_usd",
+]

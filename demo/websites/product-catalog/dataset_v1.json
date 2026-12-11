@@ -1,0 +1,30 @@
+{
+  "dataset_version": "v1",
+  "generated_at": "2026-12-01T00:00:00Z",
+  "items": [
+    {
+      "id": "ann-001",
+      "title": "Gemini Flash Structured JSON Improvements",
+      "category": "Models",
+      "published_at": "2026-12-01",
+      "status": "Generally Available",
+      "summary": "Lower latency structured output enforcement for schema-validated browser agents."
+    },
+    {
+      "id": "ann-002",
+      "title": "Chromium Isolated Context Hardening",
+      "category": "Safety",
+      "published_at": "2026-11-28",
+      "status": "Active",
+      "summary": "Blocks cross-origin document redirects and download side effects by default."
+    },
+    {
+      "id": "ann-003",
+      "title": "Deterministic Selector Priority Guide",
+      "category": "Tooling",
+      "published_at": "2026-11-20",
+      "status": "Published",
+      "summary": "Prioritize accessible roles, labels, and test IDs ahead of fragile CSS selectors."
+    }
+  ]
+}

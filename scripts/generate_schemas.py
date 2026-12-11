@@ -20,10 +20,14 @@ from app.schemas import (  # noqa: E402
     BrowserEvent,
     ElementMetadata,
     ElementSelector,
+    ExecutionEvent,
+    ExecutionRecord,
     ExecutionResult,
     RecordingCreateRequest,
     RecordingSession,
+    ResultSnapshot,
     WorkflowDefinition,
+    WorkflowRecord,
 )
 
 SCHEMA_TARGETS: dict[str, type[BaseModel]] = {
@@ -33,7 +37,11 @@ SCHEMA_TARGETS: dict[str, type[BaseModel]] = {
     "element_metadata.schema.json": ElementMetadata,
     "element_selector.schema.json": ElementSelector,
     "workflow_definition.schema.json": WorkflowDefinition,
+    "workflow_record.schema.json": WorkflowRecord,
     "execution_result.schema.json": ExecutionResult,
+    "execution_record.schema.json": ExecutionRecord,
+    "execution_event.schema.json": ExecutionEvent,
+    "result_snapshot.schema.json": ResultSnapshot,
 }
 
 

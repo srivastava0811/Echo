@@ -1,0 +1,619 @@
+{
+  "$defs": {
+    "ExecutionMode": {
+      "description": "Supported browser visibility modes.",
+      "enum": [
+        "headed",
+        "headless"
+      ],
+      "title": "ExecutionMode",
+      "type": "string"
+    },
+    "ExecutionStatus": {
+      "description": "Execution lifecycle state.",
+      "enum": [
+        "pending",
+        "queued",
+        "running",
+        "succeeded",
+        "completed",
+        "failed",
+        "cancelled",
+        "awaiting_approval",
+        "outcome_uncertain"
+      ],
+      "title": "ExecutionStatus",
+      "type": "string"
+    },
+    "ExecutionSummaryReport": {
+      "additionalProperties": false,
+      "description": "Non-AI deterministic execution summary derived strictly from execution records.",
+      "properties": {
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "completed_steps": {
+          "minimum": 0,
+          "title": "Completed Steps",
+          "type": "integer"
+        },
+        "duration_ms": {
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Errors",
+          "type": "array"
+        },
+        "execution_id": {
+          "title": "Execution Id",
+          "type": "string"
+        },
+        "extracted_output_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Extracted Output Counts",
+          "type": "object"
+        },
+        "failed_steps": {
+          "minimum": 0,
+          "title": "Failed Steps",
+          "type": "integer"
+        },
+        "incomplete_work": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Incomplete Work",
+          "type": "array"
+        },
+        "results_validated": {
+          "title": "Results Validated",
+          "type": "boolean"
+        },
+        "sources_checked": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources Checked",
+          "type": "array"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ExecutionStatus"
+        },
+        "summary_text": {
+          "title": "Summary Text",
+          "type": "string"
+        },
+        "total_steps": {
+          "minimum": 0,
+          "title": "Total Steps",
+          "type": "integer"
+        },
+        "trigger_type": {
+          "$ref": "#/$defs/TriggerType"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/OutcomeValidationStatus"
+        },
+        "workflow_id": {
+          "title": "Workflow Id",
+          "type": "string"
+        },
+        "workflow_name": {
+          "title": "Workflow Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workflow_id",
+        "workflow_name",
+        "execution_id",
+        "status",
+        "trigger_type",
+        "started_at",
+        "duration_ms",
+        "total_steps",
+        "completed_steps",
+        "failed_steps",
+        "results_validated",
+        "validation_status",
+        "summary_text"
+      ],
+      "title": "ExecutionSummaryReport",
+      "type": "object"
+    },
+    "ExtractedOutput": {
+      "additionalProperties": false,
+      "description": "Structured output record with full source provenance.",
+      "properties": {
+        "extracted_at": {
+          "format": "date-time",
+          "title": "Extracted At",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "output_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Output Id",
+          "type": "string"
+        },
+        "output_type": {
+          "title": "Output Type",
+          "type": "string"
+        },
+        "source_step_id": {
+          "maxLength": 64,
+          "title": "Source Step Id",
+          "type": "string"
+        },
+        "source_url": {
+          "maxLength": 2048,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "valid": {
+          "default": true,
+          "title": "Valid",
+          "type": "boolean"
+        },
+        "validation_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Validation Error"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "output_id",
+        "name",
+        "output_type",
+        "source_url",
+        "source_step_id",
+        "extracted_at",
+        "value"
+      ],
+      "title": "ExtractedOutput",
+      "type": "object"
+    },
+    "OutcomeValidationStatus": {
+      "description": "Granular outcome validation status per Section 26.",
+      "enum": [
+        "attempted",
+        "action_completed",
+        "outcome_validated",
+        "outcome_uncertain",
+        "action_failed"
+      ],
+      "title": "OutcomeValidationStatus",
+      "type": "string"
+    },
+    "StepExecutionResult": {
+      "additionalProperties": false,
+      "description": "Execution outcome for an individual workflow step.",
+      "properties": {
+        "action_type": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Action Type"
+        },
+        "attempts": {
+          "default": 1,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "duration_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "error_message": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Message"
+        },
+        "recovery_tier_used": {
+          "anyOf": [
+            {
+              "maximum": 3,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recovery Tier Used"
+        },
+        "selector_used": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector Used"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ExecutionStatus"
+        },
+        "step_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "step_name": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Name"
+        },
+        "validation_outcomes": {
+          "items": {
+            "$ref": "#/$defs/StepValidationOutcome"
+          },
+          "title": "Validation Outcomes",
+          "type": "array"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/OutcomeValidationStatus",
+          "default": "action_completed"
+        }
+      },
+      "required": [
+        "step_id",
+        "status",
+        "started_at"
+      ],
+      "title": "StepExecutionResult",
+      "type": "object"
+    },
+    "StepValidationOutcome": {
+      "additionalProperties": false,
+      "description": "Detailed validation outcome for a single step.",
+      "properties": {
+        "condition_type": {
+          "title": "Condition Type",
+          "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Details"
+        },
+        "expected": {
+          "title": "Expected",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/OutcomeValidationStatus"
+        }
+      },
+      "required": [
+        "condition_type",
+        "expected",
+        "passed",
+        "status"
+      ],
+      "title": "StepValidationOutcome",
+      "type": "object"
+    },
+    "TriggerType": {
+      "description": "Execution trigger source (only MANUAL is operational in Phase 2).",
+      "enum": [
+        "manual",
+        "recurring_interval",
+        "daily_time",
+        "one_time_scheduled",
+        "event_triggered"
+      ],
+      "title": "TriggerType",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Persisted execution record for a workflow run.",
+  "properties": {
+    "completed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Completed At"
+    },
+    "completed_step_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Completed Step Count",
+      "type": "integer"
+    },
+    "current_step_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Step Id"
+    },
+    "duration_ms": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "integer"
+    },
+    "error_summary": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Summary"
+    },
+    "execution_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Execution Id",
+      "type": "string"
+    },
+    "execution_mode": {
+      "$ref": "#/$defs/ExecutionMode",
+      "default": "headed"
+    },
+    "extracted_outputs": {
+      "items": {
+        "$ref": "#/$defs/ExtractedOutput"
+      },
+      "title": "Extracted Outputs",
+      "type": "array"
+    },
+    "failed_step_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Failed Step Id"
+    },
+    "run_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "sanitized_inputs": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "title": "Sanitized Inputs",
+      "type": "object"
+    },
+    "snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Snapshot Id"
+    },
+    "sources_checked": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Sources Checked",
+      "type": "array"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/ExecutionStatus"
+    },
+    "step_results": {
+      "items": {
+        "$ref": "#/$defs/StepExecutionResult"
+      },
+      "title": "Step Results",
+      "type": "array"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExecutionSummaryReport"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "total_steps": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Steps",
+      "type": "integer"
+    },
+    "trigger_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trigger Id"
+    },
+    "trigger_type": {
+      "$ref": "#/$defs/TriggerType",
+      "default": "manual"
+    },
+    "validation_status": {
+      "$ref": "#/$defs/OutcomeValidationStatus",
+      "default": "attempted"
+    },
+    "workflow_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Workflow Id",
+      "type": "string"
+    },
+    "workflow_name": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Workflow Name",
+      "type": "string"
+    },
+    "workflow_version": {
+      "minimum": 1,
+      "title": "Workflow Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "execution_id",
+    "run_id",
+    "workflow_id",
+    "workflow_name",
+    "workflow_version",
+    "status",
+    "started_at"
+  ],
+  "title": "ExecutionRecord",
+  "type": "object"
+}

@@ -1,0 +1,1549 @@
+{
+  "$defs": {
+    "ActionParameters": {
+      "additionalProperties": false,
+      "description": "Strictly typed parameters for workflow step actions.",
+      "properties": {
+        "attribute": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribute"
+        },
+        "button": {
+          "anyOf": [
+            {
+              "enum": [
+                "left",
+                "middle",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Button"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "collection_selector": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collection Selector"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValidationConditionType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "up",
+                "down",
+                "left",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direction"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 20,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
+        },
+        "max_items": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Items"
+        },
+        "min_count": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Count"
+        },
+        "option_label": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Option Label"
+        },
+        "option_value": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Option Value"
+        },
+        "output_key": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Key"
+        },
+        "scroll_x": {
+          "anyOf": [
+            {
+              "maximum": 50000,
+              "minimum": -50000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scroll X"
+        },
+        "scroll_y": {
+          "anyOf": [
+            {
+              "maximum": 50000,
+              "minimum": -50000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scroll Y"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "variable_name": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Variable Name"
+        },
+        "wait_ms": {
+          "anyOf": [
+            {
+              "maximum": 60000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wait Ms"
+        }
+      },
+      "title": "ActionParameters",
+      "type": "object"
+    },
+    "BrowserEngine": {
+      "description": "Supported execution browser engine.",
+      "enum": [
+        "chromium"
+      ],
+      "title": "BrowserEngine",
+      "type": "string"
+    },
+    "ElementSelector": {
+      "additionalProperties": false,
+      "description": "A single candidate locator for targeting a DOM element.",
+      "properties": {
+        "confidence": {
+          "default": 0.8,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "type": {
+          "$ref": "#/$defs/SelectorType"
+        },
+        "value": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "title": "ElementSelector",
+      "type": "object"
+    },
+    "ExecutionMode": {
+      "description": "Supported browser visibility modes.",
+      "enum": [
+        "headed",
+        "headless"
+      ],
+      "title": "ExecutionMode",
+      "type": "string"
+    },
+    "ExecutionSettings": {
+      "additionalProperties": false,
+      "description": "Runtime settings for executing a workflow.",
+      "properties": {
+        "browser": {
+          "$ref": "#/$defs/BrowserEngine",
+          "default": "chromium"
+        },
+        "execution_mode": {
+          "$ref": "#/$defs/ExecutionMode",
+          "default": "headed"
+        },
+        "max_retries": {
+          "default": 2,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Max Retries",
+          "type": "integer"
+        },
+        "self_healing": {
+          "default": false,
+          "title": "Self Healing",
+          "type": "boolean"
+        },
+        "timeout_ms": {
+          "default": 10000,
+          "maximum": 120000,
+          "minimum": 500,
+          "title": "Timeout Ms",
+          "type": "integer"
+        }
+      },
+      "title": "ExecutionSettings",
+      "type": "object"
+    },
+    "MonitoringPreferences": {
+      "additionalProperties": false,
+      "description": "Future snapshot comparison & change detection preferences (disabled by default).",
+      "properties": {
+        "comparison_strategy": {
+          "const": "previous_successful_execution",
+          "default": "previous_successful_execution",
+          "title": "Comparison Strategy",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "snapshot_retention_limit": {
+          "default": 25,
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Snapshot Retention Limit",
+          "type": "integer"
+        }
+      },
+      "title": "MonitoringPreferences",
+      "type": "object"
+    },
+    "OutputDataType": {
+      "description": "Supported structured output types.",
+      "enum": [
+        "string",
+        "integer",
+        "number",
+        "boolean",
+        "object",
+        "array"
+      ],
+      "title": "OutputDataType",
+      "type": "string"
+    },
+    "PermissionPolicy": {
+      "additionalProperties": false,
+      "description": "Safety boundaries controlling where and how a workflow may execute.",
+      "properties": {
+        "allow_data_extraction": {
+          "default": true,
+          "title": "Allow Data Extraction",
+          "type": "boolean"
+        },
+        "allow_external_navigation": {
+          "default": false,
+          "title": "Allow External Navigation",
+          "type": "boolean"
+        },
+        "allowed_domains": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Allowed Domains",
+          "type": "array"
+        },
+        "allowed_origins": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Allowed Origins",
+          "type": "array"
+        },
+        "approved_extraction_selectors": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Approved Extraction Selectors",
+          "type": "array"
+        },
+        "require_consequential_action_approval": {
+          "default": true,
+          "title": "Require Consequential Action Approval",
+          "type": "boolean"
+        }
+      },
+      "title": "PermissionPolicy",
+      "type": "object"
+    },
+    "RecoveryFallbackAction": {
+      "description": "Fallback behavior if all allowed recovery tiers fail.",
+      "enum": [
+        "fail",
+        "skip",
+        "pause_for_human"
+      ],
+      "title": "RecoveryFallbackAction",
+      "type": "string"
+    },
+    "RecoveryPolicy": {
+      "additionalProperties": false,
+      "description": "Configuration governing deterministic, semantic, and agentic recovery.",
+      "properties": {
+        "allow_tier1_deterministic": {
+          "default": true,
+          "title": "Allow Tier1 Deterministic",
+          "type": "boolean"
+        },
+        "allow_tier2_semantic": {
+          "default": true,
+          "title": "Allow Tier2 Semantic",
+          "type": "boolean"
+        },
+        "allow_tier3_agent": {
+          "default": false,
+          "title": "Allow Tier3 Agent",
+          "type": "boolean"
+        },
+        "backoff_ms": {
+          "default": 500,
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Backoff Ms",
+          "type": "integer"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "fallback_action": {
+          "$ref": "#/$defs/RecoveryFallbackAction",
+          "default": "fail"
+        },
+        "max_attempts": {
+          "default": 2,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Max Attempts",
+          "type": "integer"
+        }
+      },
+      "title": "RecoveryPolicy",
+      "type": "object"
+    },
+    "ReportingPreferences": {
+      "additionalProperties": false,
+      "description": "Future AI Reporter Agent preferences (disabled by default in Phase 2).",
+      "properties": {
+        "custom_instructions": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Custom Instructions"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "format": {
+          "default": "brief",
+          "enum": [
+            "brief",
+            "detailed",
+            "json"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "trigger": {
+          "default": "never",
+          "enum": [
+            "never",
+            "always",
+            "on_change",
+            "on_error"
+          ],
+          "title": "Trigger",
+          "type": "string"
+        }
+      },
+      "title": "ReportingPreferences",
+      "type": "object"
+    },
+    "SelectorType": {
+      "description": "Supported locator strategies ordered from semantic to structural.",
+      "enum": [
+        "role",
+        "label",
+        "test_id",
+        "placeholder",
+        "text",
+        "css"
+      ],
+      "title": "SelectorType",
+      "type": "string"
+    },
+    "TriggerPreferences": {
+      "additionalProperties": false,
+      "description": "Future scheduling trigger preferences (disabled by default in Phase 2).",
+      "properties": {
+        "mode": {
+          "default": "manual",
+          "enum": [
+            "manual",
+            "scheduled"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "scheduling_enabled": {
+          "default": false,
+          "title": "Scheduling Enabled",
+          "type": "boolean"
+        }
+      },
+      "title": "TriggerPreferences",
+      "type": "object"
+    },
+    "ValidationCondition": {
+      "additionalProperties": false,
+      "description": "Expected condition checked after executing a workflow step.",
+      "properties": {
+        "expected": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Expected",
+          "type": "string"
+        },
+        "target_selector": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementSelector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "timeout_ms": {
+          "default": 5000,
+          "maximum": 60000,
+          "minimum": 100,
+          "title": "Timeout Ms",
+          "type": "integer"
+        },
+        "type": {
+          "$ref": "#/$defs/ValidationConditionType"
+        }
+      },
+      "required": [
+        "type",
+        "expected"
+      ],
+      "title": "ValidationCondition",
+      "type": "object"
+    },
+    "ValidationConditionType": {
+      "description": "Post-step validation assertion types.",
+      "enum": [
+        "url_contains",
+        "url_equals",
+        "element_visible",
+        "element_hidden",
+        "element_text_contains",
+        "element_value_equals",
+        "results_updated",
+        "result_count_at_least",
+        "output_present"
+      ],
+      "title": "ValidationConditionType",
+      "type": "string"
+    },
+    "VariableType": {
+      "description": "Supported scalar variable types for workflow parameterization.",
+      "enum": [
+        "string",
+        "integer",
+        "number",
+        "boolean",
+        "enum"
+      ],
+      "title": "VariableType",
+      "type": "string"
+    },
+    "WorkflowActionType": {
+      "description": "Supported deterministic browser actions in Echo workflows.",
+      "enum": [
+        "navigate",
+        "click",
+        "fill",
+        "select",
+        "check",
+        "uncheck",
+        "radio",
+        "submit",
+        "scroll",
+        "wait",
+        "extract",
+        "set_variable",
+        "validate"
+      ],
+      "title": "WorkflowActionType",
+      "type": "string"
+    },
+    "WorkflowDefinition": {
+      "additionalProperties": false,
+      "description": "Standardized, declarative, non-executable Echo workflow definition.",
+      "properties": {
+        "created_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created At"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Description",
+          "type": "string"
+        },
+        "entry_step": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entry Step"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,120}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/WorkflowInputVariable"
+          },
+          "maxItems": 100,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowMetadata"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "monitoring": {
+          "$ref": "#/$defs/MonitoringPreferences"
+        },
+        "name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/WorkflowOutputDefinition"
+          },
+          "maxItems": 100,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "permissions": {
+          "$ref": "#/$defs/PermissionPolicy"
+        },
+        "recovery_policy": {
+          "$ref": "#/$defs/RecoveryPolicy"
+        },
+        "reporting": {
+          "$ref": "#/$defs/ReportingPreferences"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "settings": {
+          "$ref": "#/$defs/ExecutionSettings"
+        },
+        "source_recording_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Recording Id"
+        },
+        "status": {
+          "$ref": "#/$defs/WorkflowStatus",
+          "default": "draft"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/WorkflowStep"
+          },
+          "maxItems": 250,
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        },
+        "trigger_preferences": {
+          "$ref": "#/$defs/TriggerPreferences"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updated At"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name",
+        "permissions",
+        "steps"
+      ],
+      "title": "WorkflowDefinition",
+      "type": "object"
+    },
+    "WorkflowInputVariable": {
+      "additionalProperties": false,
+      "description": "Declared dynamic input parameter for a workflow.",
+      "properties": {
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "detection_reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detection Reason"
+        },
+        "enum_values": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 100,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enum Values"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "max_length": {
+          "anyOf": [
+            {
+              "maximum": 2000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Length"
+        },
+        "max_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Value"
+        },
+        "min_length": {
+          "anyOf": [
+            {
+              "maximum": 2000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Length"
+        },
+        "min_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Value"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "original_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Value"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pattern"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "source_event_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "title": "Source Event Ids",
+          "type": "array"
+        },
+        "type": {
+          "$ref": "#/$defs/VariableType"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type"
+      ],
+      "title": "WorkflowInputVariable",
+      "type": "object"
+    },
+    "WorkflowMetadata": {
+      "additionalProperties": false,
+      "description": "Optional workflow provenance metadata.",
+      "properties": {
+        "author": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Author"
+        },
+        "created_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created At"
+        },
+        "source_recording_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Recording Id"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updated At"
+        }
+      },
+      "title": "WorkflowMetadata",
+      "type": "object"
+    },
+    "WorkflowOutputDefinition": {
+      "additionalProperties": false,
+      "description": "Declared structured output produced by a workflow execution.",
+      "properties": {
+        "approved": {
+          "default": true,
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 25,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "source_step_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Step Id"
+        },
+        "type": {
+          "$ref": "#/$defs/OutputDataType",
+          "default": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "WorkflowOutputDefinition",
+      "type": "object"
+    },
+    "WorkflowStatus": {
+      "description": "Workflow lifecycle states.",
+      "enum": [
+        "draft",
+        "validated",
+        "approved",
+        "rejected",
+        "active",
+        "archived"
+      ],
+      "title": "WorkflowStatus",
+      "type": "string"
+    },
+    "WorkflowStep": {
+      "additionalProperties": false,
+      "description": "Single deterministic step in an Echo workflow.",
+      "properties": {
+        "expected_outcomes": {
+          "items": {
+            "$ref": "#/$defs/ValidationCondition"
+          },
+          "maxItems": 10,
+          "title": "Expected Outcomes",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "intent": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Intent",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "next_step": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Step"
+        },
+        "parameters": {
+          "$ref": "#/$defs/ActionParameters"
+        },
+        "recovery_policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "repeatable": {
+          "default": true,
+          "title": "Repeatable",
+          "type": "boolean"
+        },
+        "requires_approval": {
+          "default": false,
+          "title": "Requires Approval",
+          "type": "boolean"
+        },
+        "source_event_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Source Event Ids",
+          "type": "array"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkflowTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "$ref": "#/$defs/WorkflowActionType"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "name",
+        "intent"
+      ],
+      "title": "WorkflowStep",
+      "type": "object"
+    },
+    "WorkflowTarget": {
+      "additionalProperties": false,
+      "description": "Target element specification within a workflow step.",
+      "properties": {
+        "accessible_name": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accessible Name"
+        },
+        "associated_label": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Associated Label"
+        },
+        "placeholder": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Placeholder"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "selectors": {
+          "items": {
+            "$ref": "#/$defs/ElementSelector"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Selectors",
+          "type": "array"
+        },
+        "semantic_context": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Semantic Context"
+        },
+        "tag_name": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tag Name"
+        },
+        "test_id": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Test Id"
+        }
+      },
+      "required": [
+        "selectors"
+      ],
+      "title": "WorkflowTarget",
+      "type": "object"
+    },
+    "WorkflowValidationResult": {
+      "additionalProperties": false,
+      "description": "Response payload for POST /api/v1/workflows/validate.",
+      "properties": {
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Errors",
+          "type": "array"
+        },
+        "input_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Input Count",
+          "type": "integer"
+        },
+        "step_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Step Count",
+          "type": "integer"
+        },
+        "valid": {
+          "title": "Valid",
+          "type": "boolean"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "workflow_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workflow Id"
+        }
+      },
+      "required": [
+        "valid"
+      ],
+      "title": "WorkflowValidationResult",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Persisted workflow record with approval hash & generation provenance.",
+  "properties": {
+    "approval_hash": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approval Hash"
+    },
+    "approved_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approved At"
+    },
+    "approved_version": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approved Version"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "definition": {
+      "$ref": "#/$defs/WorkflowDefinition"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "generation_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Generation Run Id"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "interpretation_json": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Interpretation Json"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "proposed_actions_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Proposed Actions Count",
+      "type": "integer"
+    },
+    "source_recording_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Recording Id"
+    },
+    "status": {
+      "$ref": "#/$defs/WorkflowStatus"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "validation_result": {
+      "$ref": "#/$defs/WorkflowValidationResult"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "version",
+    "status",
+    "definition",
+    "validation_result",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "WorkflowRecord",
+  "type": "object"
+}

@@ -33,7 +33,6 @@ _TARGET_REQUIRED_ACTIONS = frozenset(
         WorkflowActionType.UNCHECK,
         WorkflowActionType.RADIO,
         WorkflowActionType.SUBMIT,
-        WorkflowActionType.EXTRACT,
     }
 )
 
@@ -43,8 +42,42 @@ class WorkflowStatus(str, Enum):
 
     DRAFT = "draft"
     VALIDATED = "validated"
+    APPROVED = "approved"
+    REJECTED = "rejected"
     ACTIVE = "active"
     ARCHIVED = "archived"
+
+
+class TriggerPreferences(BaseModel):
+    """Future scheduling trigger preferences (disabled by default in Phase 2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["manual", "scheduled"] = "manual"
+    scheduling_enabled: bool = False
+
+
+class ReportingPreferences(BaseModel):
+    """Future AI Reporter Agent preferences (disabled by default in Phase 2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    trigger: Literal["never", "always", "on_change", "on_error"] = "never"
+    format: Literal["brief", "detailed", "json"] = "brief"
+    custom_instructions: str | None = Field(default=None, max_length=1000)
+
+
+class MonitoringPreferences(BaseModel):
+    """Future snapshot comparison & change detection preferences (disabled by default)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    comparison_strategy: Literal["previous_successful_execution"] = (
+        "previous_successful_execution"
+    )
+    snapshot_retention_limit: int = Field(default=25, ge=1, le=200)
 
 
 class WorkflowTarget(BaseModel):
@@ -76,6 +109,8 @@ class WorkflowStep(BaseModel):
     expected_outcomes: list[ValidationCondition] = Field(default_factory=list, max_length=10)
     recovery_policy: RecoveryPolicy | None = None
     requires_approval: bool = False
+    repeatable: bool = True
+    source_event_ids: list[str] = Field(default_factory=list, max_length=20)
     next_step: str | None = Field(default=None, max_length=64)
 
 
@@ -104,12 +139,16 @@ class WorkflowDefinition(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
     source_recording_id: str | None = Field(default=None, max_length=120)
+    entry_step: str | None = Field(default=None, max_length=64)
     metadata: WorkflowMetadata | None = None
     inputs: list[WorkflowInputVariable] = Field(default_factory=list, max_length=100)
     outputs: list[WorkflowOutputDefinition] = Field(default_factory=list, max_length=100)
     permissions: PermissionPolicy
     settings: ExecutionSettings = Field(default_factory=ExecutionSettings)
     recovery_policy: RecoveryPolicy = Field(default_factory=RecoveryPolicy)
+    trigger_preferences: TriggerPreferences = Field(default_factory=TriggerPreferences)
+    reporting: ReportingPreferences = Field(default_factory=ReportingPreferences)
+    monitoring: MonitoringPreferences = Field(default_factory=MonitoringPreferences)
     steps: list[WorkflowStep] = Field(min_length=1, max_length=250)
 
     @model_validator(mode="after")
@@ -117,10 +156,16 @@ class WorkflowDefinition(BaseModel):
         self._validate_unique_ids()
         step_map = {step.id: step for step in self.steps}
         input_ids = {var.id for var in self.inputs}
+        output_ids = {out.id for out in self.outputs}
+
+        if self.entry_step is None:
+            self.entry_step = self.steps[0].id
+        elif self.entry_step not in step_map:
+            raise ValueError(f"entry_step '{self.entry_step}' does not exist in steps.")
 
         self._validate_step_references_and_linear_flow(step_map)
         self._validate_output_references(step_map)
-        self._validate_step_actions_and_templates(input_ids)
+        self._validate_step_actions_and_templates(input_ids, output_ids)
         return self
 
     def _validate_unique_ids(self) -> None:
@@ -151,14 +196,12 @@ class WorkflowDefinition(BaseModel):
                     f"Step '{step.id}' references unknown next_step '{step.next_step}'."
                 )
 
-        # Detect cycles across next_step pointers and enforce linear reachability
-        # when explicit next_step chaining is present.
         has_explicit_next = any(step.next_step is not None for step in self.steps)
         if not has_explicit_next:
             return
 
         visited: set[str] = set()
-        current_id: str | None = self.steps[0].id
+        current_id: str | None = self.entry_step or self.steps[0].id
         while current_id is not None:
             if current_id in visited:
                 raise ValueError(
@@ -180,7 +223,9 @@ class WorkflowDefinition(BaseModel):
                     f"Output '{out.id}' references unknown source_step_id '{out.source_step_id}'."
                 )
 
-    def _validate_step_actions_and_templates(self, input_ids: set[str]) -> None:
+    def _validate_step_actions_and_templates(
+        self, input_ids: set[str], output_ids: set[str]
+    ) -> None:
         allowed_domains = {d.split(":")[0].lower() for d in self.permissions.allowed_domains}
 
         for step in self.steps:
@@ -189,11 +234,14 @@ class WorkflowDefinition(BaseModel):
                     f"Step '{step.id}' of type '{step.type.value}' requires a target."
                 )
 
-            self._validate_action_parameters(step, allowed_domains)
+            self._validate_action_parameters(step, allowed_domains, output_ids)
             self._validate_template_expressions(step, input_ids)
 
     def _validate_action_parameters(
-        self, step: WorkflowStep, allowed_domains: set[str]
+        self,
+        step: WorkflowStep,
+        allowed_domains: set[str],
+        output_ids: set[str],
     ) -> None:
         params = step.parameters
         if step.type == WorkflowActionType.NAVIGATE:
@@ -233,6 +281,28 @@ class WorkflowDefinition(BaseModel):
                 raise ValueError(
                     f"Extract step '{step.id}' requires parameters.output_key."
                 )
+            if output_ids and params.output_key not in output_ids:
+                raise ValueError(
+                    f"Extract step '{step.id}' output_key '{params.output_key}' must be declared in workflow outputs."
+                )
+            if step.target is None and not params.collection_selector:
+                raise ValueError(
+                    f"Extract step '{step.id}' requires either target or parameters.collection_selector."
+                )
+            if not self.permissions.allow_data_extraction:
+                raise ValueError(
+                    f"Extract step '{step.id}' is not permitted when allow_data_extraction is False."
+                )
+        elif step.type == WorkflowActionType.SET_VARIABLE:
+            if not params.variable_name or params.value is None:
+                raise ValueError(
+                    f"set_variable step '{step.id}' requires parameters.variable_name and parameters.value."
+                )
+        elif step.type == WorkflowActionType.VALIDATE:
+            if not step.expected_outcomes and params.condition is None:
+                raise ValueError(
+                    f"Validate step '{step.id}' requires expected_outcomes or parameters.condition."
+                )
 
     def _validate_template_expressions(
         self, step: WorkflowStep, input_ids: set[str]
@@ -242,6 +312,7 @@ class WorkflowDefinition(BaseModel):
             step.parameters.value,
             step.parameters.option_value,
             step.parameters.option_label,
+            step.parameters.expected,
         ]
         for cond in step.expected_outcomes:
             string_fields.append(cond.expected)
@@ -274,3 +345,102 @@ class WorkflowValidationResult(BaseModel):
     workflow_id: str | None = None
     step_count: int = Field(default=0, ge=0)
     input_count: int = Field(default=0, ge=0)
+
+
+class WorkflowRecord(BaseModel):
+    """Persisted workflow record with approval hash & generation provenance."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    description: str = ""
+    version: int = Field(ge=1)
+    status: WorkflowStatus
+    source_recording_id: str | None = None
+    generation_run_id: str | None = None
+    definition: WorkflowDefinition
+    validation_result: WorkflowValidationResult
+    interpretation_json: dict | None = None
+    proposed_actions_count: int = Field(default=0, ge=0)
+    approval_hash: str | None = None
+    approved_version: int | None = None
+    approved_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class WorkflowSummary(BaseModel):
+    """List item returned by GET /api/v1/workflows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    description: str = ""
+    status: WorkflowStatus
+    version: int
+    step_count: int
+    input_count: int
+    output_count: int
+    source_recording_id: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    approved_version: int | None = None
+    last_execution_status: str | None = None
+    last_execution_id: str | None = None
+
+
+class WorkflowListResponse(BaseModel):
+    """Collection response for workflows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[WorkflowSummary]
+    total: int = Field(ge=0)
+
+
+class WorkflowVariableUpdate(BaseModel):
+    """Permitted edits for an existing workflow input variable."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: str
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+    required: bool | None = None
+    default: str | int | float | bool | None = None
+    convert_to_constant: bool = False
+
+
+class WorkflowPatchRequest(BaseModel):
+    """Editable fields on a saved workflow (execution edits invalidate prior approval)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = Field(default=None, max_length=1000)
+    inputs: list[WorkflowInputVariable] | None = None
+    steps: list[WorkflowStep] | None = None
+    outputs: list[WorkflowOutputDefinition] | None = None
+    settings: ExecutionSettings | None = None
+    promote_constant_step_id: str | None = None
+    promote_variable_id: str | None = None
+    promote_variable_name: str | None = None
+
+
+class WorkflowApproveRequest(BaseModel):
+    """Explicit user approval payload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    approved: bool = True
+    notes: str | None = Field(default=None, max_length=500)
+
+
+class WorkflowRejectRequest(BaseModel):
+    """Explicit workflow rejection payload."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=500)

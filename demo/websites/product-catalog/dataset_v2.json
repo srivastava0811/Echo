@@ -1,0 +1,30 @@
+{
+  "dataset_version": "v2",
+  "generated_at": "2026-12-10T00:00:00Z",
+  "items": [
+    {
+      "id": "ann-001",
+      "title": "Gemini Flash Structured JSON Improvements",
+      "category": "Models",
+      "published_at": "2026-12-01",
+      "status": "Updated v2.1",
+      "summary": "Lower latency structured output enforcement and tighter token accounting."
+    },
+    {
+      "id": "ann-002",
+      "title": "Chromium Isolated Context Hardening",
+      "category": "Safety",
+      "published_at": "2026-11-28",
+      "status": "Active",
+      "summary": "Blocks cross-origin document redirects and download side effects by default."
+    },
+    {
+      "id": "ann-004",
+      "title": "Semantic Recovery Readiness Contract",
+      "category": "Models",
+      "published_at": "2026-12-10",
+      "status": "Preview",
+      "summary": "Typed RecoveryRequest payloads prepare UI drift healing for Phase 3."
+    }
+  ]
+}

@@ -1,10 +1,19 @@
-"""Workflow definition validation endpoint."""
+"""Workflow CRUD, validation, approval lifecycle, and execution endpoints."""
 
 from typing import Any
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Request, Response, status
 
-from app.schemas.workflow import WorkflowValidationResult
+from app.core.exceptions import AppError
+from app.schemas.execution import ExecutionRecord, ExecutionRequest
+from app.schemas.workflow import (
+    WorkflowApproveRequest,
+    WorkflowListResponse,
+    WorkflowPatchRequest,
+    WorkflowRecord,
+    WorkflowRejectRequest,
+    WorkflowValidationResult,
+)
 from app.services.workflow_validation_service import validate_workflow_payload
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
@@ -16,3 +25,92 @@ def validate_workflow(
 ) -> WorkflowValidationResult:
     """Validate a WorkflowDefinition JSON payload without executing it."""
     return validate_workflow_payload(payload)
+
+
+@router.get("", response_model=WorkflowListResponse)
+def list_workflows(request: Request) -> WorkflowListResponse:
+    """List saved workflows ordered newest-first."""
+    items = request.app.state.workflow_repo.list_summaries()
+    return WorkflowListResponse(items=items, total=len(items))
+
+
+@router.get("/{workflow_id}", response_model=WorkflowRecord)
+def get_workflow(workflow_id: str, request: Request) -> WorkflowRecord:
+    """Retrieve full persisted workflow definition, validation, and interpretation metadata."""
+    record = request.app.state.workflow_repo.get_by_id(workflow_id)
+    if record is None:
+        raise AppError(
+            code="WORKFLOW_NOT_FOUND",
+            message=f"Workflow '{workflow_id}' was not found.",
+            status_code=404,
+        )
+    return record
+
+
+@router.patch("/{workflow_id}", response_model=WorkflowRecord)
+def update_workflow(
+    workflow_id: str,
+    patch: WorkflowPatchRequest,
+    request: Request,
+) -> WorkflowRecord:
+    """Apply permitted workflow edits (invalidates approval if execution-relevant)."""
+    return request.app.state.workflow_repo.update(workflow_id, patch)
+
+
+@router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_workflow(workflow_id: str, request: Request) -> Response:
+    """Delete a saved workflow permanently."""
+    deleted = request.app.state.workflow_repo.delete_by_id(workflow_id)
+    if not deleted:
+        raise AppError(
+            code="WORKFLOW_NOT_FOUND",
+            message=f"Workflow '{workflow_id}' was not found.",
+            status_code=404,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{workflow_id}/approve", response_model=WorkflowRecord)
+def approve_workflow(
+    workflow_id: str,
+    request: Request,
+    payload: WorkflowApproveRequest | None = None,
+) -> WorkflowRecord:
+    """Approve the current validated workflow version for execution."""
+    if payload is not None and not payload.approved:
+        return request.app.state.workflow_repo.reject(workflow_id)
+    return request.app.state.workflow_repo.approve(workflow_id)
+
+
+@router.post("/{workflow_id}/reject", response_model=WorkflowRecord)
+def reject_workflow(
+    workflow_id: str,
+    request: Request,
+    _payload: WorkflowRejectRequest | None = None,
+) -> WorkflowRecord:
+    """Reject a workflow draft and revoke approval."""
+    return request.app.state.workflow_repo.reject(workflow_id)
+
+
+@router.post(
+    "/{workflow_id}/duplicate",
+    response_model=WorkflowRecord,
+    status_code=status.HTTP_201_CREATED,
+)
+def duplicate_workflow(workflow_id: str, request: Request) -> WorkflowRecord:
+    """Clone an existing workflow into a fresh unapproved draft."""
+    return request.app.state.workflow_repo.duplicate(workflow_id)
+
+
+@router.post(
+    "/{workflow_id}/execute",
+    response_model=ExecutionRecord,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def execute_workflow(
+    workflow_id: str,
+    payload: ExecutionRequest,
+    request: Request,
+) -> ExecutionRecord:
+    """Manually execute an approved workflow with supplied input values via Playwright."""
+    return await request.app.state.orchestrator.start_execution(workflow_id, payload)

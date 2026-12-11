@@ -1,1 +1,5 @@
-"""Workflow Builder Agent configuration (Phase 2)."""
+"""Configuration for the Workflow Builder Agent."""
+
+WORKFLOW_BUILDER_PROMPT_VERSION = "2.0.0"
+WORKFLOW_BUILDER_TEMPERATURE = 0.05
+WORKFLOW_BUILDER_MAX_OUTPUT_TOKENS = 8192

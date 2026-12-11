@@ -26,6 +26,8 @@ class WorkflowActionType(str, Enum):
     SCROLL = "scroll"
     WAIT = "wait"
     EXTRACT = "extract"
+    SET_VARIABLE = "set_variable"
+    VALIDATE = "validate"
 
 
 class ValidationConditionType(str, Enum):
@@ -34,8 +36,12 @@ class ValidationConditionType(str, Enum):
     URL_CONTAINS = "url_contains"
     URL_EQUALS = "url_equals"
     ELEMENT_VISIBLE = "element_visible"
+    ELEMENT_HIDDEN = "element_hidden"
     ELEMENT_TEXT_CONTAINS = "element_text_contains"
     ELEMENT_VALUE_EQUALS = "element_value_equals"
+    RESULTS_UPDATED = "results_updated"
+    RESULT_COUNT_AT_LEAST = "result_count_at_least"
+    OUTPUT_PRESENT = "output_present"
 
 
 class ValidationCondition(BaseModel):
@@ -67,14 +73,36 @@ class ActionParameters(BaseModel):
     output_key: str | None = Field(default=None, max_length=64)
     button: Literal["left", "middle", "right"] | None = None
 
+    # Phase 2 extraction, set_variable, and validate parameters
+    collection_selector: str | None = Field(default=None, max_length=300)
+    fields: dict[str, str] | None = Field(default=None, max_length=20)
+    max_items: int | None = Field(default=None, ge=1, le=200)
+    variable_name: str | None = Field(default=None, max_length=64)
+    condition: ValidationConditionType | None = None
+    expected: str | None = Field(default=None, max_length=500)
+    min_count: int | None = Field(default=None, ge=0, le=1000)
+
     @model_validator(mode="after")
     def reject_unsafe_values(self) -> "ActionParameters":
         if self.url is not None:
             lowered = self.url.strip().lower()
             if any(lowered.startswith(scheme) for scheme in _DANGEROUS_SCHEMES):
                 raise ValueError("URL uses a disallowed or unsafe scheme.")
-        for field_name in ("value", "option_value", "option_label", "attribute"):
+        for field_name in (
+            "value",
+            "option_value",
+            "option_label",
+            "attribute",
+            "collection_selector",
+            "expected",
+        ):
             field_val = getattr(self, field_name)
             if isinstance(field_val, str) and _SCRIPT_TAG_RE.search(field_val):
                 raise ValueError(f"Executable script tags are not permitted in {field_name}.")
+        if self.fields is not None:
+            for k, v in self.fields.items():
+                if not k.strip() or not v.strip():
+                    raise ValueError("Extraction fields keys and selectors must be non-empty.")
+                if _SCRIPT_TAG_RE.search(v):
+                    raise ValueError("Executable script tags are not permitted in extraction fields.")
         return self

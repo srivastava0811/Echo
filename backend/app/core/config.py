@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Echo API"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     app_env: Literal["development", "test", "production"] = "development"
     api_v1_prefix: str = "/api/v1"
 
@@ -38,15 +38,34 @@ class Settings(BaseSettings):
         "http://localhost:8080",
         "http://127.0.0.1:8080",
     ]
+    allowed_execution_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+    ]
     authorized_extension_ids: Annotated[list[str], NoDecode] = []
     allow_local_extension_origin_in_dev: bool = True
 
     max_recording_payload_bytes: int = 524_288
     max_recording_events: int = 500
 
+    # Phase 2 AI Provider settings
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash"
+    ai_request_timeout_seconds: int = 30
+    ai_max_retries: int = 2
+    ai_max_output_tokens: int = 4096
+
+    # Phase 2 Playwright Browser Execution settings
+    playwright_browser: Literal["chromium"] = "chromium"
+    playwright_headless: bool = False
+    playwright_action_timeout_ms: int = 10000
+    playwright_navigation_timeout_ms: int = 15000
+    max_concurrent_executions: int = 1
+
     @field_validator(
         "frontend_origins",
         "allowed_demo_origins",
+        "allowed_execution_origins",
         "authorized_extension_ids",
         mode="before",
     )

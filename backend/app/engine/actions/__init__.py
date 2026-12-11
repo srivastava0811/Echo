@@ -1,1 +1,5 @@
-"""Playwright action handlers package (Phase 3 — deferred)."""
+"""Deterministic Playwright action handlers."""
+
+from app.engine.actions.base import ActionExecutionContext, ActionHandlerResult
+
+__all__ = ["ActionExecutionContext", "ActionHandlerResult"]

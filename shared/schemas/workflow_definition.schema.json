@@ -46,6 +46,30 @@
           "default": null,
           "title": "Checked"
         },
+        "collection_selector": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collection Selector"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValidationConditionType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "direction": {
           "anyOf": [
             {
@@ -63,6 +87,63 @@
           ],
           "default": null,
           "title": "Direction"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 20,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
+        },
+        "max_items": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Items"
+        },
+        "min_count": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Count"
         },
         "option_label": {
           "anyOf": [
@@ -157,6 +238,19 @@
           "default": null,
           "title": "Value"
         },
+        "variable_name": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Variable Name"
+        },
         "wait_ms": {
           "anyOf": [
             {
@@ -240,7 +334,7 @@
           "type": "integer"
         },
         "self_healing": {
-          "default": true,
+          "default": false,
           "title": "Self Healing",
           "type": "boolean"
         },
@@ -255,10 +349,54 @@
       "title": "ExecutionSettings",
       "type": "object"
     },
+    "MonitoringPreferences": {
+      "additionalProperties": false,
+      "description": "Future snapshot comparison & change detection preferences (disabled by default).",
+      "properties": {
+        "comparison_strategy": {
+          "const": "previous_successful_execution",
+          "default": "previous_successful_execution",
+          "title": "Comparison Strategy",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "snapshot_retention_limit": {
+          "default": 25,
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Snapshot Retention Limit",
+          "type": "integer"
+        }
+      },
+      "title": "MonitoringPreferences",
+      "type": "object"
+    },
+    "OutputDataType": {
+      "description": "Supported structured output types.",
+      "enum": [
+        "string",
+        "integer",
+        "number",
+        "boolean",
+        "object",
+        "array"
+      ],
+      "title": "OutputDataType",
+      "type": "string"
+    },
     "PermissionPolicy": {
       "additionalProperties": false,
       "description": "Safety boundaries controlling where and how a workflow may execute.",
       "properties": {
+        "allow_data_extraction": {
+          "default": true,
+          "title": "Allow Data Extraction",
+          "type": "boolean"
+        },
         "allow_external_navigation": {
           "default": false,
           "title": "Allow External Navigation",
@@ -269,8 +407,23 @@
             "type": "string"
           },
           "maxItems": 50,
-          "minItems": 1,
           "title": "Allowed Domains",
+          "type": "array"
+        },
+        "allowed_origins": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Allowed Origins",
+          "type": "array"
+        },
+        "approved_extraction_selectors": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Approved Extraction Selectors",
           "type": "array"
         },
         "require_consequential_action_approval": {
@@ -279,9 +432,6 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "allowed_domains"
-      ],
       "title": "PermissionPolicy",
       "type": "object"
     },
@@ -341,6 +491,53 @@
       "title": "RecoveryPolicy",
       "type": "object"
     },
+    "ReportingPreferences": {
+      "additionalProperties": false,
+      "description": "Future AI Reporter Agent preferences (disabled by default in Phase 2).",
+      "properties": {
+        "custom_instructions": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Custom Instructions"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "format": {
+          "default": "brief",
+          "enum": [
+            "brief",
+            "detailed",
+            "json"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "trigger": {
+          "default": "never",
+          "enum": [
+            "never",
+            "always",
+            "on_change",
+            "on_error"
+          ],
+          "title": "Trigger",
+          "type": "string"
+        }
+      },
+      "title": "ReportingPreferences",
+      "type": "object"
+    },
     "SelectorType": {
       "description": "Supported locator strategies ordered from semantic to structural.",
       "enum": [
@@ -353,6 +550,28 @@
       ],
       "title": "SelectorType",
       "type": "string"
+    },
+    "TriggerPreferences": {
+      "additionalProperties": false,
+      "description": "Future scheduling trigger preferences (disabled by default in Phase 2).",
+      "properties": {
+        "mode": {
+          "default": "manual",
+          "enum": [
+            "manual",
+            "scheduled"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "scheduling_enabled": {
+          "default": false,
+          "title": "Scheduling Enabled",
+          "type": "boolean"
+        }
+      },
+      "title": "TriggerPreferences",
+      "type": "object"
     },
     "ValidationCondition": {
       "additionalProperties": false,
@@ -399,8 +618,12 @@
         "url_contains",
         "url_equals",
         "element_visible",
+        "element_hidden",
         "element_text_contains",
-        "element_value_equals"
+        "element_value_equals",
+        "results_updated",
+        "result_count_at_least",
+        "output_present"
       ],
       "title": "ValidationConditionType",
       "type": "string"
@@ -409,6 +632,7 @@
       "description": "Supported scalar variable types for workflow parameterization.",
       "enum": [
         "string",
+        "integer",
         "number",
         "boolean",
         "enum"
@@ -429,7 +653,9 @@
         "submit",
         "scroll",
         "wait",
-        "extract"
+        "extract",
+        "set_variable",
+        "validate"
       ],
       "title": "WorkflowActionType",
       "type": "string"
@@ -472,6 +698,19 @@
           "default": null,
           "title": "Description"
         },
+        "detection_reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detection Reason"
+        },
         "enum_values": {
           "anyOf": [
             {
@@ -493,16 +732,110 @@
           "title": "Id",
           "type": "string"
         },
+        "max_length": {
+          "anyOf": [
+            {
+              "maximum": 2000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Length"
+        },
+        "max_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Value"
+        },
+        "min_length": {
+          "anyOf": [
+            {
+              "maximum": 2000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Length"
+        },
+        "min_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Value"
+        },
         "name": {
           "maxLength": 120,
           "minLength": 1,
           "title": "Name",
           "type": "string"
         },
+        "original_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Value"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pattern"
+        },
         "required": {
           "default": true,
           "title": "Required",
           "type": "boolean"
+        },
+        "source_event_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "title": "Source Event Ids",
+          "type": "array"
         },
         "type": {
           "$ref": "#/$defs/VariableType"
@@ -578,8 +911,13 @@
     },
     "WorkflowOutputDefinition": {
       "additionalProperties": false,
-      "description": "Declared output produced by a workflow execution.",
+      "description": "Declared structured output produced by a workflow execution.",
       "properties": {
+        "approved": {
+          "default": true,
+          "title": "Approved",
+          "type": "boolean"
+        },
         "description": {
           "anyOf": [
             {
@@ -592,6 +930,22 @@
           ],
           "default": null,
           "title": "Description"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 25,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
         },
         "id": {
           "pattern": "^[a-zA-Z_][a-zA-Z0-9_]{0,63}$",
@@ -618,7 +972,7 @@
           "title": "Source Step Id"
         },
         "type": {
-          "$ref": "#/$defs/VariableType",
+          "$ref": "#/$defs/OutputDataType",
           "default": "string"
         }
       },
@@ -634,6 +988,8 @@
       "enum": [
         "draft",
         "validated",
+        "approved",
+        "rejected",
         "active",
         "archived"
       ],
@@ -696,10 +1052,23 @@
           ],
           "default": null
         },
+        "repeatable": {
+          "default": true,
+          "title": "Repeatable",
+          "type": "boolean"
+        },
         "requires_approval": {
           "default": false,
           "title": "Requires Approval",
           "type": "boolean"
+        },
+        "source_event_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Source Event Ids",
+          "type": "array"
         },
         "target": {
           "anyOf": [
@@ -860,6 +1229,19 @@
       "title": "Description",
       "type": "string"
     },
+    "entry_step": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Entry Step"
+    },
     "id": {
       "pattern": "^[a-zA-Z0-9_-]{1,120}$",
       "title": "Id",
@@ -884,6 +1266,9 @@
       ],
       "default": null
     },
+    "monitoring": {
+      "$ref": "#/$defs/MonitoringPreferences"
+    },
     "name": {
       "maxLength": 160,
       "minLength": 1,
@@ -903,6 +1288,9 @@
     },
     "recovery_policy": {
       "$ref": "#/$defs/RecoveryPolicy"
+    },
+    "reporting": {
+      "$ref": "#/$defs/ReportingPreferences"
     },
     "schema_version": {
       "const": "1.0.0",
@@ -938,6 +1326,9 @@
       "minItems": 1,
       "title": "Steps",
       "type": "array"
+    },
+    "trigger_preferences": {
+      "$ref": "#/$defs/TriggerPreferences"
     },
     "updated_at": {
       "anyOf": [

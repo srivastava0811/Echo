@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "RunEventType": {
+      "description": "Phase 2 real-time generation and execution event types.",
+      "enum": [
+        "generation.started",
+        "generation.completed",
+        "generation.failed",
+        "generation.cancelled",
+        "agent.started",
+        "agent.completed",
+        "agent.failed",
+        "agent.retrying",
+        "validation.started",
+        "validation.completed",
+        "validation.failed",
+        "approval.required",
+        "approval.completed",
+        "approval.rejected",
+        "execution.queued",
+        "execution.started",
+        "execution.completed",
+        "execution.failed",
+        "execution.cancelled",
+        "step.started",
+        "step.completed",
+        "step.failed",
+        "output.generated",
+        "snapshot.created",
+        "summary.generated"
+      ],
+      "title": "RunEventType",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Single immutable event persisted and streamed for a generation or execution run.",
+  "properties": {
+    "duration_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Duration Ms"
+    },
+    "event_type": {
+      "$ref": "#/$defs/RunEventType"
+    },
+    "id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "message": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "node_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Node Id",
+      "type": "string"
+    },
+    "parent_node_id": {
+      "anyOf": [
+        {
+          "maxLength": 120,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Node Id"
+    },
+    "run_id": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "sequence_number": {
+      "minimum": 1,
+      "title": "Sequence Number",
+      "type": "integer"
+    },
+    "status": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Status",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "run_id",
+    "sequence_number",
+    "event_type",
+    "timestamp",
+    "node_id",
+    "status",
+    "message"
+  ],
+  "title": "ExecutionEvent",
+  "type": "object"
+}

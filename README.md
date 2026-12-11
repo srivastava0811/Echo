@@ -2,19 +2,19 @@
 
 Echo is an intelligent, agentic browser automation platform that learns workflows by observing users demonstrate tasks once and transforms those demonstrations into reusable, editable, executable, and self-healing automation workflows.
 
-> **Current Milestone:** **Phase 1 — Project Foundation and Recording Engine**
+> **Current Milestone:** **Phase 2 — Agentic Intelligence, Browser Execution & Autonomous Workflow Foundation**
 >
-> Phase 1 establishes the monorepo architecture, authoritative Pydantic v2 schemas, shared JSON Schemas, FastAPI recording ingestion & validation API, local SQLite persistence, Chrome Manifest V3 recording extension, Next.js inspection console, and a controlled local demonstration website. AI agents, Playwright execution, and self-healing recovery are explicitly deferred to Phases 2–3.
+> Phase 2 adds the centralized Gemini LLM provider, `InterpreterAgent` and `WorkflowBuilderAgent`, deterministic orchestration with real-time SSE streaming, interactive React Flow Agent Execution Canvas visualization, approval-gated workflow lifecycle, deterministic Playwright Chromium execution with typed variable substitution and extraction provenance, comparable result snapshots, and Demo Scenario D (`announcements.html`). Phase 3 self-healing recovery, AI Reporter synthesis, recurring scheduling, and notifications are defined by contracts only and remain deferred.
 
 ---
 
 ## Technology Stack
 
-- **Frontend (`frontend/`)**: Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui primitives, Framer Motion, Lucide Icons, Vitest, Testing Library (`@xyflow/react` installed and reserved for Phase 3).
-- **Backend (`backend/`)**: Python 3.11+, FastAPI, Pydantic v2, Uvicorn, SQLite (`RecordingRepository` interface), Pytest, HTTPX.
+- **Frontend (`frontend/`)**: Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui primitives, React Flow (`@xyflow/react`), Framer Motion, Lucide Icons, Vitest, Testing Library.
+- **Backend (`backend/`)**: Python 3.11+, FastAPI, Pydantic v2, Uvicorn, Google GenAI SDK (`google-genai`, `gemini-3.5-flash`), Playwright (`chromium`), SQLite (`RecordingRepository`, `WorkflowRepository`, `ExecutionRepository`, `SnapshotRepository`), Pytest, HTTPX.
 - **Browser Extension (`extension/`)**: Chrome Manifest V3, TypeScript, Vite, Chrome Extension APIs (`storage`, `activeTab`, `tabs`), Shadow DOM overlay, Vitest.
-- **Demo Website (`demo/websites/product-catalog/`)**: Zero-dependency HTML/CSS/JS + Node HTTP server with synthetic product data.
-- **Future Phases (Deferred)**: Gemini API, `all-MiniLM-L6-v2` embeddings, Playwright, Supabase/PostgreSQL.
+- **Demo Website (`demo/websites/product-catalog/`)**: Zero-dependency HTML/CSS/JS + Node HTTP server with synthetic product catalog and Scenario D AI announcements datasets (`dataset_v1.json`, `dataset_v2.json`).
+- **Deferred to Phase 3+**: `RecoveryAgent`, `all-MiniLM-L6-v2` semantic recovery, `ReporterAgent`, APScheduler/automated change detection, notification delivery, Supabase PostgreSQL/Auth.
 
 ---
 
@@ -136,9 +136,15 @@ backend/.venv/bin/python scripts/generate_schemas.py
 
 ## Running Automated Tests
 
+- **Backend (FastAPI + Playwright Chromium setup):**
+  ```powershell
+  cd backend
+  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  .\.venv\Scripts\python.exe -m playwright install chromium
+  ```
 - **Backend (Pytest):**
   ```powershell
-  cd backend; .\.venv\Scripts\pytest.exe -v
+  cd backend; .\.venv\Scripts\pytest.exe tests -v
   ```
 - **Extension (Typecheck + Vitest):**
   ```powershell
@@ -148,12 +154,18 @@ backend/.venv/bin/python scripts/generate_schemas.py
   ```powershell
   cd frontend; npm.cmd run typecheck; npm.cmd test; npm.cmd run build
   ```
+- **Real Gemini + Playwright E2E Benchmark:**
+  ```powershell
+  .\backend\.venv\Scripts\python.exe scripts\benchmark_phase2.py
+  ```
 
 ---
 
 ## Documentation Index
 
 - [Architecture Overview](docs/architecture.md)
+- [Agent Architecture (Phase 2)](docs/agent-architecture.md)
+- [Browser Execution Engine (Phase 2)](docs/execution-engine.md)
 - [Obsidian Precision Design System & Future Canvases](docs/design-system.md)
 - [Workflow JSON Schema](docs/workflow-schema.md)
 - [Recording System](docs/recording-system.md)

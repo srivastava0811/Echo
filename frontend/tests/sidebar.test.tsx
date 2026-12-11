@@ -26,7 +26,7 @@ vi.mock("@/services/health-service", () => ({
 }));
 
 describe("AppShell Sidebar collapse & disabled future routes", () => {
-  it("renders active Workspace/System links, disabled Phase 2-3 items, and persists collapse state", () => {
+  it("renders active Workspace/System links including Workflows and Executions, disabled Analytics, and persists collapse state", () => {
     window.localStorage.clear();
     render(
       <AppShell>
@@ -38,8 +38,14 @@ describe("AppShell Sidebar collapse & disabled future routes", () => {
       "aria-current",
       "page"
     );
-    expect(screen.getByText("Workflows").closest("[aria-disabled='true']")).toBeInTheDocument();
-    expect(screen.getByText("Executions").closest("[aria-disabled='true']")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Workflows" })).toHaveAttribute(
+      "href",
+      "/workflows"
+    );
+    expect(screen.getByRole("link", { name: "Executions" })).toHaveAttribute(
+      "href",
+      "/executions"
+    );
     expect(screen.getByText("Analytics").closest("[aria-disabled='true']")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));

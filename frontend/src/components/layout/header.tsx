@@ -34,6 +34,28 @@ function buildBreadcrumbs(pathname: string): BreadcrumbSegment[] {
       { label: decodeURIComponent(rawId) },
     ];
   }
+  if (pathname === "/workflows") {
+    return [{ label: "Workspace" }, { label: "Workflows" }];
+  }
+  if (pathname.startsWith("/workflows/")) {
+    const rawId = pathname.slice("/workflows/".length);
+    return [
+      { label: "Workspace" },
+      { label: "Workflows", href: "/workflows" },
+      { label: decodeURIComponent(rawId) },
+    ];
+  }
+  if (pathname === "/executions") {
+    return [{ label: "Workspace" }, { label: "Executions" }];
+  }
+  if (pathname.startsWith("/executions/")) {
+    const rawId = pathname.slice("/executions/".length);
+    return [
+      { label: "Workspace" },
+      { label: "Executions", href: "/executions" },
+      { label: decodeURIComponent(rawId) },
+    ];
+  }
   if (pathname === "/settings") {
     return [{ label: "System" }, { label: "Settings" }];
   }

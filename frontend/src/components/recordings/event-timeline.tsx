@@ -93,7 +93,7 @@ export function EventTimeline({
         </span>
       </div>
 
-      <div className="divide-y divide-border">
+      <div className="max-h-[460px] divide-y divide-border overflow-y-auto">
         {events.map((event, index) => {
           const isSelected = event.id === selectedEventId;
           const prevUrl = index > 0 ? events[index - 1].page_url : null;

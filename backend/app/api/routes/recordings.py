@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Request, Response, status
 
+from app.schemas.events import GenerationStartResponse
 from app.schemas.recording import (
     RecordingCreateRequest,
     RecordingListResponse,
@@ -59,3 +60,17 @@ def validate_recording(
 ) -> RecordingValidationResult:
     """Dry-run recording schema, origin, and privacy sanitization checks."""
     return _get_service(request).validate_recording(payload)
+
+
+@router.post(
+    "/{recording_id}/generate",
+    response_model=GenerationStartResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def generate_workflow_from_recording(
+    recording_id: str,
+    request: Request,
+) -> GenerationStartResponse:
+    """Start the Interpreter -> Workflow Builder generation pipeline for a recording."""
+    orchestrator = request.app.state.orchestrator
+    return await orchestrator.start_generation(recording_id)

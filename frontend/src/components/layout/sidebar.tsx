@@ -30,20 +30,8 @@ interface NavItem {
 const WORKSPACE_ITEMS: NavItem[] = [
   { label: "Overview", href: "/", icon: LayoutDashboard },
   { label: "Recordings", href: "/recordings", icon: FileVideo2 },
-  {
-    label: "Workflows",
-    href: "#workflows",
-    icon: GitBranch,
-    disabled: true,
-    phaseBadge: "Phase 2",
-  },
-  {
-    label: "Executions",
-    href: "#executions",
-    icon: Activity,
-    disabled: true,
-    phaseBadge: "Phase 3",
-  },
+  { label: "Workflows", href: "/workflows", icon: GitBranch },
+  { label: "Executions", href: "/executions", icon: Activity },
   {
     label: "Analytics",
     href: "#analytics",

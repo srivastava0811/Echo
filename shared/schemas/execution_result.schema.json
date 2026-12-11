@@ -4,19 +4,47 @@
       "description": "Execution lifecycle state.",
       "enum": [
         "pending",
+        "queued",
         "running",
         "succeeded",
+        "completed",
         "failed",
         "cancelled",
-        "awaiting_approval"
+        "awaiting_approval",
+        "outcome_uncertain"
       ],
       "title": "ExecutionStatus",
+      "type": "string"
+    },
+    "OutcomeValidationStatus": {
+      "description": "Granular outcome validation status per Section 26.",
+      "enum": [
+        "attempted",
+        "action_completed",
+        "outcome_validated",
+        "outcome_uncertain",
+        "action_failed"
+      ],
+      "title": "OutcomeValidationStatus",
       "type": "string"
     },
     "StepExecutionResult": {
       "additionalProperties": false,
       "description": "Execution outcome for an individual workflow step.",
       "properties": {
+        "action_type": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Action Type"
+        },
         "attempts": {
           "default": 1,
           "maximum": 10,
@@ -70,6 +98,19 @@
           "default": null,
           "title": "Recovery Tier Used"
         },
+        "selector_used": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector Used"
+        },
         "started_at": {
           "format": "date-time",
           "title": "Started At",
@@ -83,6 +124,30 @@
           "minLength": 1,
           "title": "Step Id",
           "type": "string"
+        },
+        "step_name": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Name"
+        },
+        "validation_outcomes": {
+          "items": {
+            "$ref": "#/$defs/StepValidationOutcome"
+          },
+          "title": "Validation Outcomes",
+          "type": "array"
+        },
+        "validation_status": {
+          "$ref": "#/$defs/OutcomeValidationStatus",
+          "default": "action_completed"
         }
       },
       "required": [
@@ -92,11 +157,52 @@
       ],
       "title": "StepExecutionResult",
       "type": "object"
+    },
+    "StepValidationOutcome": {
+      "additionalProperties": false,
+      "description": "Detailed validation outcome for a single step.",
+      "properties": {
+        "condition_type": {
+          "title": "Condition Type",
+          "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Details"
+        },
+        "expected": {
+          "title": "Expected",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "status": {
+          "$ref": "#/$defs/OutcomeValidationStatus"
+        }
+      },
+      "required": [
+        "condition_type",
+        "expected",
+        "passed",
+        "status"
+      ],
+      "title": "StepValidationOutcome",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Complete execution outcome for a workflow run.",
+  "description": "Canonical execution result contract (kept backwards-compatible with Phase 1 schema).",
   "properties": {
     "completed_at": {
       "anyOf": [
@@ -137,25 +243,7 @@
       "type": "string"
     },
     "outputs": {
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "integer"
-          },
-          {
-            "type": "number"
-          },
-          {
-            "type": "boolean"
-          },
-          {
-            "type": "null"
-          }
-        ]
-      },
+      "additionalProperties": true,
       "title": "Outputs",
       "type": "object"
     },

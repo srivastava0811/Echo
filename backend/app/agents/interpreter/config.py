@@ -1,1 +1,5 @@
-"""Interpreter Agent configuration (Phase 2)."""
+"""Configuration for the Interpreter Agent."""
+
+INTERPRETER_PROMPT_VERSION = "2.0.0"
+INTERPRETER_TEMPERATURE = 0.1
+INTERPRETER_MAX_OUTPUT_TOKENS = 8192
