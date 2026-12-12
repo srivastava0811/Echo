@@ -5,9 +5,9 @@ import {
   Bot,
   CheckCircle2,
   Clock,
-  Cpu,
-  Database,
+  FileOutput,
   Globe,
+  Layers,
   Loader2,
   ShieldCheck,
   UserCheck,
@@ -24,36 +24,71 @@ export type CanvasNodeStatus =
   | "waiting"
   | "failed"
   | "cancelled"
-  | "skipped"
-  | "future";
+  | "skipped";
 
 export interface PipelineNodeData extends Record<string, unknown> {
   spec: PipelineNodeDefinition;
   status: CanvasNodeStatus;
   durationMs?: number | null;
-  modelName?: string | null;
-  summaryMessage?: string | null;
-  eventCount: number;
-  targetPosition?: Position;
-  sourcePosition?: Position;
 }
 
-function getKindIcon(kind: PipelineNodeDefinition["kind"]) {
+function getCategoryStyle(kind: PipelineNodeDefinition["kind"], status: CanvasNodeStatus) {
   switch (kind) {
     case "agent":
-      return Bot;
-    case "validation":
-      return ShieldCheck;
+      return {
+        icon: Bot,
+        tag: "AI Agent",
+        tileCls:
+          "border-[var(--accent-border)] bg-[var(--accent-subtle)] text-accent-text",
+        cardAccentCls: "border-l-[3px] border-l-accent",
+        tagCls: "text-accent-text",
+      };
     case "browser":
-      return Globe;
-    case "artifact":
-      return Database;
+      return {
+        icon: Globe,
+        tag: "Browser",
+        tileCls:
+          "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-status-info",
+        cardAccentCls: "",
+        tagCls: "text-status-info",
+      };
+    case "validation":
+      return {
+        icon: ShieldCheck,
+        tag: "Validation",
+        tileCls:
+          "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-status-success",
+        cardAccentCls: "",
+        tagCls: "text-ink-muted",
+      };
     case "approval":
-      return UserCheck;
-    case "future":
-      return Cpu;
+      return {
+        icon: UserCheck,
+        tag: "Human Review",
+        tileCls:
+          status === "waiting"
+            ? "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-status-warning"
+            : "border-border bg-elevated text-ink-secondary",
+        cardAccentCls:
+          status === "waiting" ? "border-l-[3px] border-l-[var(--status-warning)]" : "",
+        tagCls: status === "waiting" ? "text-status-warning" : "text-ink-muted",
+      };
+    case "artifact":
+      return {
+        icon: FileOutput,
+        tag: "Output",
+        tileCls: "border-border bg-elevated text-ink-secondary",
+        cardAccentCls: "",
+        tagCls: "text-ink-muted",
+      };
     default:
-      return Cpu;
+      return {
+        icon: Layers,
+        tag: "Service",
+        tileCls: "border-border bg-elevated text-ink-secondary",
+        cardAccentCls: "",
+        tagCls: "text-ink-muted",
+      };
   }
 }
 
@@ -94,13 +129,6 @@ function getStatusBadge(status: CanvasNodeStatus) {
         cls: "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-status-warning",
         spin: false,
       };
-    case "future":
-      return {
-        label: "Phase 3 Standby",
-        icon: Clock,
-        cls: "border-border bg-elevated text-ink-muted",
-        spin: false,
-      };
     case "skipped":
       return {
         label: "Skipped",
@@ -120,17 +148,9 @@ function getStatusBadge(status: CanvasNodeStatus) {
 
 export function PipelineNode({ data, selected }: NodeProps) {
   const nodeData = data as PipelineNodeData;
-  const {
-    spec,
-    status,
-    durationMs,
-    modelName,
-    summaryMessage,
-    eventCount,
-    targetPosition = Position.Left,
-    sourcePosition = Position.Right,
-  } = nodeData;
-  const KindIcon = getKindIcon(spec.kind);
+  const { spec, status, durationMs } = nodeData;
+  const category = getCategoryStyle(spec.kind, status);
+  const CategoryIcon = category.icon;
   const statusMeta = getStatusBadge(status);
   const StatusIcon = statusMeta.icon;
 
@@ -138,46 +158,93 @@ export function PipelineNode({ data, selected }: NodeProps) {
     <div
       data-testid={`canvas-node-${spec.id}`}
       className={cn(
-        "w-[228px] rounded-[10px] border bg-surface px-3.5 py-3 shadow-sm transition-surface",
+        "flex h-[96px] w-[224px] flex-col justify-between rounded-[10px] border bg-surface px-3.5 py-2.5 shadow-sm transition-surface",
+        category.cardAccentCls,
         selected
           ? "border-accent ring-2 ring-[var(--accent-subtle)]"
           : status === "running"
             ? "border-accent"
             : status === "failed"
               ? "border-[var(--status-error-border)]"
-              : status === "future"
-                ? "border-dashed border-border opacity-75"
-                : "border-border hover:border-border-strong"
+              : "border-border hover:border-border-strong"
       )}
     >
       <Handle
+        id="src-top"
+        type="source"
+        position={Position.Top}
+        className="!h-1.5 !w-1.5 !border-border-strong !bg-elevated"
+      />
+      <Handle
+        id="tgt-top"
         type="target"
-        position={targetPosition}
-        className="!h-2 !w-2 !border-border-strong !bg-elevated"
+        position={Position.Top}
+        className="pointer-events-none !h-1.5 !w-1.5 !opacity-0"
+      />
+      <Handle
+        id="src-right"
+        type="source"
+        position={Position.Right}
+        className="!h-1.5 !w-1.5 !border-border-strong !bg-elevated"
+      />
+      <Handle
+        id="tgt-right"
+        type="target"
+        position={Position.Right}
+        className="pointer-events-none !h-1.5 !w-1.5 !opacity-0"
+      />
+      <Handle
+        id="src-bottom"
+        type="source"
+        position={Position.Bottom}
+        className="!h-1.5 !w-1.5 !border-border-strong !bg-elevated"
+      />
+      <Handle
+        id="tgt-bottom"
+        type="target"
+        position={Position.Bottom}
+        className="pointer-events-none !h-1.5 !w-1.5 !opacity-0"
+      />
+      <Handle
+        id="src-left"
+        type="source"
+        position={Position.Left}
+        className="!h-1.5 !w-1.5 !border-border-strong !bg-elevated"
+      />
+      <Handle
+        id="tgt-left"
+        type="target"
+        position={Position.Left}
+        className="pointer-events-none !h-1.5 !w-1.5 !opacity-0"
       />
 
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-button border",
-              spec.kind === "agent"
-                ? "border-[var(--accent-border)] bg-[var(--accent-subtle)] text-accent-text"
-                : "border-border bg-elevated text-ink-secondary"
-            )}
-          >
-            <KindIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
+      <div className="flex items-start gap-2.5">
+        <span
+          className={cn(
+            "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-button border",
+            category.tileCls
+          )}
+        >
+          <CategoryIcon className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-1.5">
             <p className="truncate text-[13px] font-semibold leading-4 text-ink-primary">
               {spec.label}
             </p>
-            <p className="truncate text-[11px] leading-4 text-ink-muted">{spec.role}</p>
+            {spec.kind === "agent" ? (
+              <span className="shrink-0 text-[10px] font-medium text-accent-text">
+                AI
+              </span>
+            ) : null}
           </div>
+          <p className="mt-0.5 truncate text-[11.5px] leading-4 text-ink-secondary">
+            {spec.role}
+          </p>
         </div>
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
             "inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-0.5 text-[11px] font-medium",
@@ -195,28 +262,12 @@ export function PipelineNode({ data, selected }: NodeProps) {
           <span className="font-mono text-[11px] tabular-nums text-ink-muted">
             {formatDurationMs(durationMs)}
           </span>
-        ) : eventCount > 0 ? (
-          <span className="font-mono text-[11px] tabular-nums text-ink-muted">
-            {eventCount} evt{eventCount === 1 ? "" : "s"}
+        ) : (
+          <span className={cn("text-[10.5px] font-medium", category.tagCls)}>
+            {category.tag}
           </span>
-        ) : null}
+        )}
       </div>
-
-      {modelName ? (
-        <div className="mt-1.5 truncate font-mono text-[10px] text-ink-muted">
-          model: {modelName}
-        </div>
-      ) : summaryMessage ? (
-        <div className="mt-1.5 truncate text-[11px] text-ink-secondary" title={summaryMessage}>
-          {summaryMessage}
-        </div>
-      ) : null}
-
-      <Handle
-        type="source"
-        position={sourcePosition}
-        className="!h-2 !w-2 !border-border-strong !bg-elevated"
-      />
     </div>
   );
 }

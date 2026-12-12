@@ -73,32 +73,108 @@ export interface PipelineNodeDefinition {
   id: string;
   label: string;
   role: string;
-  kind: "orchestrator" | "agent" | "validation" | "browser" | "artifact" | "approval" | "future";
-  phase?: "phase2" | "phase3";
+  kind: "orchestrator" | "agent" | "validation" | "browser" | "artifact" | "approval";
+  phase?: "phase2";
+}
+
+export interface SimplifiedStageDefinition extends PipelineNodeDefinition {
+  nodeIds: string[];
 }
 
 export const GENERATION_PIPELINE_NODES: PipelineNodeDefinition[] = [
-  { id: "recording_input", label: "Recording Input", role: "Load sanitized demonstration", kind: "orchestrator", phase: "phase2" },
-  { id: "recording_validation", label: "Recording Validation", role: "Verify origin & payload safety", kind: "validation", phase: "phase2" },
-  { id: "interpreter_agent", label: "Interpreter Agent", role: "Extract intent & variables", kind: "agent", phase: "phase2" },
-  { id: "interpretation_validation", label: "Interpretation Check", role: "Validate agent output schema", kind: "validation", phase: "phase2" },
-  { id: "workflow_builder_agent", label: "Workflow Builder Agent", role: "Synthesize executable steps", kind: "agent", phase: "phase2" },
-  { id: "schema_validation", label: "Schema Validation", role: "Verify WorkflowDefinition rules", kind: "validation", phase: "phase2" },
-  { id: "security_policy", label: "Security Policy", role: "Enforce trusted origins & rules", kind: "validation", phase: "phase2" },
-  { id: "persist_draft", label: "Save Draft", role: "Store draft in local SQLite", kind: "artifact", phase: "phase2" },
-  { id: "user_approval", label: "User Review & Approval", role: "Await explicit approval", kind: "approval", phase: "phase2" },
+  { id: "recording_input", label: "Recording Input", role: "Load demonstration", kind: "orchestrator", phase: "phase2" },
+  { id: "recording_validation", label: "Recording Check", role: "Verify origin & safety", kind: "validation", phase: "phase2" },
+  { id: "interpreter_agent", label: "Interpreter Agent", role: "Understand intent & inputs", kind: "agent", phase: "phase2" },
+  { id: "interpretation_validation", label: "Plan Check", role: "Validate agent plan", kind: "validation", phase: "phase2" },
+  { id: "workflow_builder_agent", label: "Workflow Builder Agent", role: "Build automation steps", kind: "agent", phase: "phase2" },
+  { id: "schema_validation", label: "Workflow Check", role: "Verify step structure", kind: "validation", phase: "phase2" },
+  { id: "security_policy", label: "Safety Policy", role: "Enforce allowed domains", kind: "validation", phase: "phase2" },
+  { id: "persist_draft", label: "Save Draft", role: "Store reusable draft", kind: "artifact", phase: "phase2" },
+  { id: "user_approval", label: "User Review", role: "Await approval", kind: "approval", phase: "phase2" },
 ];
 
+export const SIMPLIFIED_GENERATION_STAGES: SimplifiedStageDefinition[] = [
+  {
+    id: "stage_demonstration",
+    label: "Demonstration",
+    role: "Prepare recording",
+    kind: "orchestrator",
+    nodeIds: ["recording_input", "recording_validation"],
+  },
+  {
+    id: "stage_understand",
+    label: "Understand",
+    role: "Identify intent & inputs",
+    kind: "agent",
+    nodeIds: ["interpreter_agent", "interpretation_validation"],
+  },
+  {
+    id: "stage_build",
+    label: "Build",
+    role: "Create browser steps",
+    kind: "agent",
+    nodeIds: ["workflow_builder_agent"],
+  },
+  {
+    id: "stage_validate",
+    label: "Validate",
+    role: "Check safety & structure",
+    kind: "validation",
+    nodeIds: ["schema_validation", "security_policy", "persist_draft"],
+  },
+  {
+    id: "stage_review",
+    label: "Review",
+    role: "Ready for approval",
+    kind: "approval",
+    nodeIds: ["user_approval"],
+  },
+];
+
+/*
+ * Future Phase 3 branches (not rendered as standby nodes until operational):
+ * - Recovery Agent will branch from `outcome_validation` / `step_runner` on failure.
+ * - Reporter Agent will follow `output_extraction` / `snapshot_capture` after validation.
+ */
 export const EXECUTION_PIPELINE_NODES: PipelineNodeDefinition[] = [
-  { id: "trigger", label: "Execution Trigger", role: "Manual confirmed run", kind: "orchestrator", phase: "phase2" },
-  { id: "input_validation", label: "Variable Resolver", role: "Validate typed workflow inputs", kind: "validation", phase: "phase2" },
-  { id: "permission_check", label: "Policy & Approval", role: "Verify approval hash & origin", kind: "validation", phase: "phase2" },
-  { id: "playwright_browser", label: "Playwright Chromium", role: "Launch isolated context", kind: "browser", phase: "phase2" },
-  { id: "step_runner", label: "Step Execution", role: "Run linear browser actions", kind: "browser", phase: "phase2" },
-  { id: "outcome_validation", label: "Outcome Validation", role: "Verify observable DOM results", kind: "validation", phase: "phase2" },
-  { id: "output_extraction", label: "Extracted Outputs", role: "Collect source-attributed data", kind: "artifact", phase: "phase2" },
-  { id: "snapshot_capture", label: "Result Snapshot", role: "Persist comparable snapshot", kind: "artifact", phase: "phase2" },
-  { id: "summary_report", label: "Execution Summary", role: "Deterministic factual summary", kind: "artifact", phase: "phase2" },
-  { id: "recovery_standby", label: "Recovery Agent", role: "Phase 3 self-healing standby", kind: "future", phase: "phase3" },
-  { id: "reporter_standby", label: "Reporter Agent", role: "Phase 3 AI synthesis standby", kind: "future", phase: "phase3" },
+  { id: "trigger", label: "Run Trigger", role: "Start confirmed run", kind: "orchestrator", phase: "phase2" },
+  { id: "input_validation", label: "Inputs Ready", role: "Apply workflow values", kind: "validation", phase: "phase2" },
+  { id: "permission_check", label: "Policy Check", role: "Verify approval & origin", kind: "validation", phase: "phase2" },
+  { id: "playwright_browser", label: "Browser Session", role: "Launch Chromium", kind: "browser", phase: "phase2" },
+  { id: "step_runner", label: "Browser Actions", role: "Run automation steps", kind: "browser", phase: "phase2" },
+  { id: "outcome_validation", label: "Verify Outcome", role: "Check page results", kind: "validation", phase: "phase2" },
+  { id: "output_extraction", label: "Collect Outputs", role: "Capture structured data", kind: "artifact", phase: "phase2" },
+  { id: "snapshot_capture", label: "Save Snapshot", role: "Record result snapshot", kind: "artifact", phase: "phase2" },
+  { id: "summary_report", label: "Run Summary", role: "Finalize execution", kind: "artifact", phase: "phase2" },
+];
+
+export const SIMPLIFIED_EXECUTION_STAGES: SimplifiedStageDefinition[] = [
+  {
+    id: "stage_prepare",
+    label: "Prepare",
+    role: "Check inputs & permissions",
+    kind: "orchestrator",
+    nodeIds: ["trigger", "input_validation", "permission_check"],
+  },
+  {
+    id: "stage_execute",
+    label: "Execute",
+    role: "Run actions in Chromium",
+    kind: "browser",
+    nodeIds: ["playwright_browser", "step_runner"],
+  },
+  {
+    id: "stage_verify",
+    label: "Verify",
+    role: "Confirm expected outcomes",
+    kind: "validation",
+    nodeIds: ["outcome_validation"],
+  },
+  {
+    id: "stage_complete",
+    label: "Complete",
+    role: "Save outputs & summary",
+    kind: "artifact",
+    nodeIds: ["output_extraction", "snapshot_capture", "summary_report"],
+  },
 ];

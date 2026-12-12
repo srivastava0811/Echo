@@ -105,6 +105,8 @@ describe("RecordingDetailView", () => {
     await waitFor(() => {
       expect(screen.getByText("Search & Filter Demo")).toBeInTheDocument();
     });
+    expect(screen.getByTestId("studio-stage-indicator")).toBeInTheDocument();
+    expect(screen.getByTestId("generate-workflow-btn")).toHaveTextContent("Create Workflow");
 
     // Event #1 should be selected initially inside the EventInspector
     const inspector = screen.getByTestId("event-inspector");

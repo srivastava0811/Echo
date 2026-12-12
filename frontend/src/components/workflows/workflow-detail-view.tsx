@@ -8,19 +8,29 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
+  CheckSquare,
   Copy,
+  Database,
+  Eye,
+  EyeOff,
+  Globe,
+  ListFilter,
   Loader2,
+  MousePointerClick,
   Play,
+  RotateCcw,
   Shield,
+  ShieldCheck,
+  Sparkles,
   Square,
+  TextCursorInput,
   Trash2,
   XCircle,
 } from "lucide-react";
 import { AgentExecutionCanvas } from "@/components/canvas/agent-execution-canvas";
 import { JsonPreview } from "@/components/recordings/json-preview";
 import { ErrorState } from "@/components/shared/error-state";
+import { StudioStageIndicator } from "@/components/studio/studio-stage-indicator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,8 +45,67 @@ import {
   type ExecutionEvent,
 } from "@/types/events";
 import type { ExecutionMode, ExecutionRecord } from "@/types/execution";
-import type { WorkflowInputVariable, WorkflowRecord } from "@/types/workflow";
+import type {
+  WorkflowActionType,
+  WorkflowInputVariable,
+  WorkflowRecord,
+  WorkflowStep,
+} from "@/types/workflow";
+import { cn } from "@/lib/utils";
 import { formatDurationMs, formatTimestamp } from "@/utils/format";
+
+function getStepIcon(type: WorkflowActionType) {
+  switch (type) {
+    case "navigate":
+      return Globe;
+    case "fill":
+    case "set_variable":
+      return TextCursorInput;
+    case "select":
+      return ListFilter;
+    case "check":
+    case "uncheck":
+    case "radio":
+      return CheckSquare;
+    case "extract":
+      return Database;
+    case "validate":
+      return ShieldCheck;
+    default:
+      return MousePointerClick;
+  }
+}
+
+function extractReferencedInputIds(step: WorkflowStep): string[] {
+  const refs = new Set<string>();
+  const serialized = JSON.stringify(step.parameters);
+  const regex = /\{\{inputs\.([a-zA-Z0-9_]+)\}\}/g;
+  let match = regex.exec(serialized);
+  while (match !== null) {
+    refs.add(match[1]);
+    match = regex.exec(serialized);
+  }
+  return Array.from(refs);
+}
+
+function buildSafeVarId(step: WorkflowStep): string {
+  const base = step.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  return /^[a-z]/.test(base) ? base.slice(0, 32) : `input_${step.id}`;
+}
+
+function getLiveExecutionLabel(
+  events: ExecutionEvent[],
+  exec: ExecutionRecord | null
+): string {
+  const latest = events[events.length - 1];
+  if (latest?.message) return latest.message;
+  if (exec?.status === "queued") return "Preparing isolated Chromium browser session...";
+  if (exec?.status === "running") return "Running approved browser actions...";
+  return "Executing workflow...";
+}
 
 export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
   const router = useRouter();
@@ -45,15 +114,15 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [metaOpen, setMetaOpen] = useState(false);
-  const [varConfigOpen, setVarConfigOpen] = useState(false);
-  const [stepsOpen, setStepsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("review");
+  const tabInitializedRef = useRef(false);
 
-  // Run state
+  // Execution state
   const [runInputs, setRunInputs] = useState<Record<string, string | number | boolean>>({});
   const [executionMode, setExecutionMode] = useState<ExecutionMode>("headed");
   const [userConfirmed, setUserConfirmed] = useState(false);
   const [executing, setExecuting] = useState(false);
+  const [execElapsedMs, setExecElapsedMs] = useState(0);
   const [activeExec, setActiveExec] = useState<ExecutionRecord | null>(null);
   const [execEvents, setExecEvents] = useState<ExecutionEvent[]>([]);
   const unsubRef = useRef<(() => void) | null>(null);
@@ -76,6 +145,10 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
       }
       setRunInputs(initialInputs);
       setExecutionMode(rec.definition.settings.execution_mode);
+      if (!tabInitializedRef.current) {
+        tabInitializedRef.current = true;
+        setActiveTab(rec.status === "approved" ? "run" : "review");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load workflow.");
     } finally {
@@ -90,13 +163,24 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     };
   }, [loadWorkflow]);
 
+  useEffect(() => {
+    if (!executing) return;
+    const started = Date.now();
+    setExecElapsedMs(0);
+    const interval = window.setInterval(() => {
+      setExecElapsedMs(Date.now() - started);
+    }, 250);
+    return () => window.clearInterval(interval);
+  }, [executing]);
+
   async function handleApprove() {
     if (!workflow) return;
     setSaving(true);
     try {
       const updated = await workflowsService.approve(workflow.id);
       setWorkflow(updated);
-      notify({ title: "Workflow approved for execution", tone: "success" });
+      setActiveTab("run");
+      notify({ title: "Automation approved and ready to run", tone: "success" });
     } catch (err) {
       notify({
         title: err instanceof Error ? err.message : "Approval failed",
@@ -113,7 +197,8 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     try {
       const updated = await workflowsService.reject(workflow.id);
       setWorkflow(updated);
-      notify({ title: "Workflow rejected", tone: "info" });
+      setActiveTab("review");
+      notify({ title: "Automation rejected", tone: "info" });
     } catch (err) {
       notify({
         title: err instanceof Error ? err.message : "Rejection failed",
@@ -128,7 +213,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     if (!workflow) return;
     try {
       const cloned = await workflowsService.duplicate(workflow.id);
-      notify({ title: "Duplicated workflow into new draft", tone: "success" });
+      notify({ title: "Duplicated automation into new draft", tone: "success" });
       router.push(`/workflows/${encodeURIComponent(cloned.id)}`);
     } catch (err) {
       notify({
@@ -142,7 +227,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     if (!workflow) return;
     try {
       await workflowsService.deleteById(workflow.id);
-      notify({ title: "Workflow deleted", tone: "success" });
+      notify({ title: "Automation deleted", tone: "success" });
       router.push("/workflows");
     } catch (err) {
       notify({
@@ -161,16 +246,23 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
       );
       const saved = await workflowsService.update(workflow.id, { inputs: nextInputs });
       setWorkflow(saved);
+      setRunInputs((prev) => ({
+        ...prev,
+        [updatedVar.id]:
+          updatedVar.default !== undefined && updatedVar.default !== null
+            ? updatedVar.default
+            : prev[updatedVar.id] ?? "",
+      }));
       notify({
         title:
           saved.status === "draft" && workflow.status === "approved"
-            ? "Variable saved (re-approval required)"
-            : "Variable updated",
+            ? "Input updated (re-approval required)"
+            : "Configurable input updated",
         tone: "success",
       });
     } catch (err) {
       notify({
-        title: err instanceof Error ? err.message : "Failed to save variable",
+        title: err instanceof Error ? err.message : "Failed to save input",
         tone: "error",
       });
     } finally {
@@ -202,10 +294,10 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
         steps: updatedSteps,
       });
       setWorkflow(saved);
-      notify({ title: `Converted '${variable.name}' into constant`, tone: "success" });
+      notify({ title: `Converted '${variable.name}' into fixed value`, tone: "success" });
     } catch (err) {
       notify({
-        title: err instanceof Error ? err.message : "Failed to convert variable",
+        title: err instanceof Error ? err.message : "Failed to convert input",
         tone: "error",
       });
     } finally {
@@ -213,18 +305,64 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     }
   }
 
-  async function handlePromoteStepToVariable(stepId: string) {
+  async function handlePromoteStepToVariable(step: WorkflowStep) {
     if (!workflow) return;
     setSaving(true);
     try {
+      const varId = buildSafeVarId(step);
       const saved = await workflowsService.update(workflow.id, {
-        promote_constant_step_id: stepId,
+        promote_constant_step_id: step.id,
+        promote_variable_id: varId,
+        promote_variable_name: step.name,
       });
       setWorkflow(saved);
-      notify({ title: "Promoted constant to workflow variable", tone: "success" });
+      notify({ title: "Added configurable input", tone: "success" });
     } catch (err) {
       notify({
-        title: err instanceof Error ? err.message : "Failed to promote constant",
+        title: err instanceof Error ? err.message : "Failed to create input",
+        tone: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRemoveProposedStep(stepToRemove: WorkflowStep) {
+    if (!workflow || workflow.definition.steps.length <= 1) return;
+    if (stepToRemove.id === workflow.definition.entry_step) {
+      notify({
+        title: "Cannot remove the opening entry step directly",
+        tone: "error",
+      });
+      return;
+    }
+
+    const updatedSteps = workflow.definition.steps
+      .filter((s) => s.id !== stepToRemove.id)
+      .map((s) =>
+        s.next_step === stepToRemove.id
+          ? { ...s, next_step: stepToRemove.next_step ?? null }
+          : s
+      );
+
+    const updatedOutputs = workflow.definition.outputs.filter(
+      (out) => out.source_step_id !== stepToRemove.id
+    );
+
+    setSaving(true);
+    try {
+      const saved = await workflowsService.update(workflow.id, {
+        steps: updatedSteps,
+        outputs: updatedOutputs,
+      });
+      setWorkflow(saved);
+      notify({
+        title: `Removed proposed step "${stepToRemove.name}"`,
+        tone: "success",
+      });
+    } catch (err) {
+      notify({
+        title: err instanceof Error ? err.message : "Could not remove proposed step",
         tone: "error",
       });
     } finally {
@@ -237,6 +375,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     setExecuting(true);
     setExecEvents([]);
     setActiveExec(null);
+    setActiveTab("run");
 
     try {
       const payloadInputs: Record<string, string | number | boolean> = {};
@@ -281,8 +420,8 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
               notify({
                 title:
                   finalRec.status === "completed" || finalRec.status === "succeeded"
-                    ? "Workflow execution completed"
-                    : `Execution finished: ${finalRec.status}`,
+                    ? "Automation completed"
+                    : `Run finished: ${finalRec.status}`,
                 tone:
                   finalRec.status === "completed" || finalRec.status === "succeeded"
                     ? "success"
@@ -297,7 +436,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     } catch (err) {
       setExecuting(false);
       notify({
-        title: err instanceof Error ? err.message : "Failed to start execution",
+        title: err instanceof Error ? err.message : "Failed to start automation",
         tone: "error",
       });
     }
@@ -335,9 +474,21 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
   }
 
   const isApproved = workflow.status === "approved";
+  const inferredSteps = workflow.definition.steps.filter(
+    (s) => s.source_event_ids.length === 0
+  );
+  const interpretationProposals =
+    workflow.interpretation_json?.proposed_additional_actions ?? [];
+  const hasProposedAdditions =
+    workflow.proposed_actions_count > 0 ||
+    inferredSteps.length > 0 ||
+    interpretationProposals.length > 0;
+  const inputsById = Object.fromEntries(
+    workflow.definition.inputs.map((inp) => [inp.id, inp])
+  );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
         <Link
           href="/workflows"
@@ -348,35 +499,45 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
         </Link>
       </div>
 
-      <header className="space-y-3 border-b border-border pb-4">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="min-w-0">
+      <StudioStageIndicator
+        activeStage={activeTab === "run" && isApproved ? "run" : "review"}
+        completedStages={
+          activeExec?.status === "completed" || activeExec?.status === "succeeded"
+            ? ["record", "build", "review", "run"]
+            : isApproved
+              ? ["record", "build", "review"]
+              : ["record", "build"]
+        }
+        recordingHref={
+          workflow.source_recording_id
+            ? `/recordings/${encodeURIComponent(workflow.source_recording_id)}`
+            : null
+        }
+        statusLabel={
+          executing
+            ? "Running in browser..."
+            : isApproved
+              ? "Approved · Ready to run"
+              : "Pending your review"
+        }
+      />
+
+      <header className="space-y-3 border-b border-border pb-5">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.02em] text-ink-primary">
+              <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-primary">
                 {workflow.name}
               </h1>
               <Badge variant={isApproved ? "success" : "warning"}>
                 {workflow.status}
               </Badge>
-              <span className="font-mono text-[12px] text-ink-muted">
+              <span className="text-[12px] text-ink-muted">
                 v{workflow.version}
               </span>
-              <button
-                type="button"
-                onClick={() => setMetaOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 rounded-button px-2 py-0.5 text-[12px] text-ink-muted transition-surface hover:bg-hover hover:text-ink-primary"
-                data-testid="toggle-workflow-meta"
-              >
-                {metaOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>Details</span>
-              </button>
             </div>
             {workflow.description ? (
-              <p className="mt-1 max-w-2xl text-[13px] text-ink-secondary">
+              <p className="max-w-3xl text-[14px] text-ink-secondary">
                 {workflow.description}
               </p>
             ) : null}
@@ -385,15 +546,21 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {!isApproved ? (
               <Button
-                size="sm"
+                size="default"
                 onClick={() => void handleApprove()}
                 disabled={saving}
                 data-testid="approve-workflow-btn"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Approve Workflow</span>
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>Approve Automation</span>
+              </Button>
+            ) : activeTab !== "run" ? (
+              <Button size="default" onClick={() => setActiveTab("run")}>
+                <Play className="h-4 w-4" aria-hidden="true" />
+                <span>Go to Run</span>
               </Button>
             ) : null}
+
             <Button
               variant="outline"
               size="sm"
@@ -413,153 +580,590 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
             </Button>
           </div>
         </div>
-
-        {metaOpen ? (
-          <div className="grid divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface text-[12px] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
-            <div className="px-4 py-2.5">
-              <span className="block text-[11px] text-ink-muted">Workflow ID</span>
-              <span className="font-mono text-ink-primary">{workflow.id}</span>
-            </div>
-            <div className="px-4 py-2.5">
-              <span className="block text-[11px] text-ink-muted">Source Recording</span>
-              {workflow.source_recording_id ? (
-                <Link
-                  href={`/recordings/${encodeURIComponent(workflow.source_recording_id)}`}
-                  className="font-mono text-accent-text hover:underline"
-                >
-                  {workflow.source_recording_id}
-                </Link>
-              ) : (
-                <span className="font-mono text-ink-muted">—</span>
-              )}
-            </div>
-            <div className="px-4 py-2.5">
-              <span className="block text-[11px] text-ink-muted">Approved Origins</span>
-              <span className="block truncate font-mono text-ink-primary">
-                {workflow.definition.permissions.allowed_origins.join(", ")}
-              </span>
-            </div>
-            <div className="px-4 py-2.5">
-              <span className="block text-[11px] text-ink-muted">Updated</span>
-              <span className="font-mono tabular-nums text-ink-primary">
-                {formatTimestamp(workflow.updated_at)}
-              </span>
-            </div>
-          </div>
-        ) : null}
-
-        {workflow.proposed_actions_count > 0 ? (
-          <div className="flex items-start gap-2.5 rounded-panel border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-4 py-2.5 text-[12px] text-status-warning">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div>
-              <strong>Review notice:</strong> {workflow.proposed_actions_count} agent-proposed
-              addition(s) included in this workflow.
-            </div>
-          </div>
-        ) : null}
       </header>
 
-      <section
-        aria-label="Run workflow"
-        className="rounded-panel border border-[var(--accent-border)] bg-surface px-4 py-3.5"
-      >
-        {!isApproved ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-[13px] text-ink-secondary">
-              This workflow is currently <strong className="text-ink-primary">{workflow.status}</strong>. Approve it to unlock Playwright execution.
-            </div>
-            <Button
-              size="sm"
-              onClick={() => void handleApprove()}
-              disabled={saving}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Approve &amp; Unlock Execute</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex flex-1 flex-wrap items-end gap-3">
-              {workflow.definition.inputs.map((v) => (
-                <label
-                  key={v.id}
-                  className="block min-w-[200px] flex-1 text-[12px] font-medium text-ink-primary sm:max-w-xs"
-                >
-                  {v.name} {v.required ? "*" : ""}
-                  <span className="ml-1 font-mono text-[11px] font-normal text-ink-muted">
-                    ({v.type})
-                  </span>
-                  <Input
-                    className="mt-1 h-9 font-mono text-[13px]"
-                    value={String(runInputs[v.id] ?? "")}
-                    onChange={(e) =>
-                      setRunInputs((prev) => ({ ...prev, [v.id]: e.target.value }))
-                    }
-                    placeholder={v.default !== undefined ? String(v.default) : ""}
-                  />
-                </label>
-              ))}
-
-              <label className="block text-[12px] font-medium text-ink-secondary">
-                Browser Mode
-                <select
-                  value={executionMode}
-                  onChange={(e) => setExecutionMode(e.target.value as ExecutionMode)}
-                  className="mt-1 block h-9 rounded-input border border-border bg-app px-2.5 text-[12px] text-ink-primary"
-                >
-                  <option value="headed">Headed Chromium</option>
-                  <option value="headless">Headless Chromium</option>
-                </select>
-              </label>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex cursor-pointer items-center gap-2 text-[12px] text-ink-primary">
-                <input
-                  type="checkbox"
-                  checked={userConfirmed}
-                  onChange={(e) => setUserConfirmed(e.target.checked)}
-                  data-testid="confirm-execution-checkbox"
-                />
-                <span>Confirm authorized run</span>
-              </label>
-
-              {executing && activeExec ? (
-                <Button
-                  variant="outline"
-                  onClick={() => void handleCancelExecution()}
-                >
-                  <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Cancel</span>
-                </Button>
-              ) : null}
-
-              <Button
-                disabled={!userConfirmed || executing}
-                onClick={() => void handleExecute()}
-                data-testid="run-workflow-btn"
-              >
-                {executing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                )}
-                <span>{executing ? "Running..." : "Execute Workflow"}</span>
-              </Button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <Tabs defaultValue="canvas">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="canvas">Agentic Canvas</TabsTrigger>
-          <TabsTrigger value="permissions">Permissions &amp; Config</TabsTrigger>
-          <TabsTrigger value="json">Structured JSON</TabsTrigger>
+          <TabsTrigger value="review">
+            Review ({workflow.definition.steps.length} actions)
+          </TabsTrigger>
+          <TabsTrigger value="run">Run &amp; Activity</TabsTrigger>
+          <TabsTrigger value="json">Technical Details</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="canvas" className="space-y-4">
-          {activeExec?.summary ? (
+        <TabsContent value="review" className="space-y-6">
+          {/* 1. Configurable Inputs — prominent and visible by default */}
+          <section
+            aria-label="Configurable inputs"
+            className="rounded-panel border border-border bg-surface p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[16px] font-semibold text-ink-primary">
+                  Configurable Inputs ({workflow.definition.inputs.length})
+                </h2>
+                <p className="mt-0.5 text-[13px] text-ink-secondary">
+                  Customize the values Echo asks for before running this automation.
+                </p>
+              </div>
+            </div>
+
+            {workflow.definition.inputs.length === 0 ? (
+              <p className="mt-4 rounded-button border border-dashed border-border bg-app px-4 py-3 text-[13px] text-ink-secondary">
+                No configurable inputs detected yet. You can turn any fixed text or selection inside Browser Actions below into a reusable input.
+              </p>
+            ) : (
+              <div className="mt-4 grid gap-3.5 md:grid-cols-2">
+                {workflow.definition.inputs.map((variable) => (
+                  <div
+                    key={variable.id}
+                    className="space-y-3 rounded-panel border border-border bg-app p-4"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[14px] font-semibold text-ink-primary">
+                            {variable.name}
+                          </span>
+                          <Badge variant={variable.required ? "default" : "secondary"}>
+                            {variable.required ? "Required" : "Optional"}
+                          </Badge>
+                        </div>
+                        {variable.description || variable.detection_reason ? (
+                          <p className="mt-1 text-[12px] text-ink-secondary">
+                            {variable.description || variable.detection_reason}
+                          </p>
+                        ) : null}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={saving}
+                        onClick={() => void handleConvertVariableToConstant(variable.id)}
+                      >
+                        Make fixed
+                      </Button>
+                    </div>
+
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="text-[12px] font-medium text-ink-secondary">
+                        Display Label
+                        <Input
+                          className="mt-1 h-9 text-[13px]"
+                          defaultValue={variable.name}
+                          onBlur={(e) => {
+                            if (e.target.value && e.target.value !== variable.name) {
+                              void handleUpdateVariable({
+                                ...variable,
+                                name: e.target.value,
+                              });
+                            }
+                          }}
+                        />
+                      </label>
+                      <label className="text-[12px] font-medium text-ink-secondary">
+                        Default Value
+                        <Input
+                          className="mt-1 h-9 text-[13px]"
+                          defaultValue={
+                            variable.default !== null && variable.default !== undefined
+                              ? String(variable.default)
+                              : ""
+                          }
+                          onBlur={(e) => {
+                            if (e.target.value !== String(variable.default ?? "")) {
+                              void handleUpdateVariable({
+                                ...variable,
+                                default: e.target.value,
+                              });
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    {variable.enum_values && variable.enum_values.length > 0 ? (
+                      <p className="text-[12px] text-ink-muted">
+                        Options: {variable.enum_values.join(", ")}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* 2. Agent-Proposed Additions — concrete breakdown instead of vague warning */}
+          {hasProposedAdditions ? (
+            <section
+              aria-label="Agent-proposed additions"
+              data-testid="proposed-additions-section"
+              className="rounded-panel border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-5"
+            >
+              <div className="flex items-start gap-2.5">
+                <Sparkles
+                  className="mt-0.5 h-4 w-4 shrink-0 text-status-warning"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div>
+                    <h2 className="text-[15px] font-semibold text-ink-primary">
+                      Suggested additions by Echo
+                    </h2>
+                    <p className="mt-0.5 text-[13px] text-ink-secondary">
+                      These actions were inferred rather than directly clicked in your recording so Echo can verify results or collect structured data.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {inferredSteps.map((step) => {
+                      const isRemovable =
+                        workflow.definition.steps.length > 1 &&
+                        step.id !== workflow.definition.entry_step;
+                      return (
+                        <div
+                          key={step.id}
+                          className="flex flex-col justify-between gap-3 rounded-button border border-border bg-surface p-3.5 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[13.5px] font-semibold text-ink-primary">
+                                {step.name}
+                              </span>
+                              <Badge variant="warning">Inferred</Badge>
+                              <Badge variant="secondary">{step.type}</Badge>
+                            </div>
+                            <p className="text-[12.5px] text-ink-secondary">
+                              {step.intent}
+                            </p>
+                            <p className="text-[11.5px] text-ink-muted">
+                              Scope: {workflow.definition.permissions.allowed_origins.join(", ")}
+                              {step.parameters.output_key
+                                ? ` · Output: ${step.parameters.output_key}`
+                                : ""}
+                              {step.parameters.collection_selector
+                                ? ` · Selector: ${step.parameters.collection_selector}`
+                                : ""}
+                            </p>
+                          </div>
+                          {isRemovable ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={saving}
+                              onClick={() => void handleRemoveProposedStep(step)}
+                            >
+                              Remove addition
+                            </Button>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+
+                    {inferredSteps.length === 0 &&
+                      interpretationProposals.map((proposal, i) => (
+                        <div
+                          key={`${proposal}-${i}`}
+                          className="rounded-button border border-border bg-surface p-3.5 text-[13px] text-ink-primary"
+                        >
+                          <div className="flex items-center gap-2">
+                            <AlertTriangle
+                              className="h-3.5 w-3.5 text-status-warning"
+                              aria-hidden="true"
+                            />
+                            <span className="font-medium">{proposal}</span>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
+          {/* 3. Actual Browser Actions — open by default */}
+          <section
+            aria-label="Browser actions"
+            className="rounded-panel border border-border bg-surface"
+          >
+            <div className="border-b border-border px-5 py-3.5">
+              <h2 className="text-[16px] font-semibold text-ink-primary">
+                Browser Actions ({workflow.definition.steps.length})
+              </h2>
+              <p className="mt-0.5 text-[13px] text-ink-secondary">
+                Ordered browser steps Echo will perform in Chromium.
+              </p>
+            </div>
+
+            <ol className="divide-y divide-border" data-testid="browser-actions-list">
+              {workflow.definition.steps.map((step, idx) => {
+                const Icon = getStepIcon(step.type);
+                const referencedIds = extractReferencedInputIds(step);
+                const rawVal = step.parameters.value ?? step.parameters.option_value;
+                const isConstantParam =
+                  (step.type === "fill" || step.type === "select") &&
+                  typeof rawVal === "string" &&
+                  !rawVal.includes("{{");
+                const isInferred = step.source_event_ids.length === 0;
+
+                return (
+                  <li key={step.id} className="px-5 py-3.5">
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-elevated font-mono text-[11px] font-semibold tabular-nums text-ink-secondary">
+                          {idx + 1}
+                        </span>
+                        <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-button border border-border bg-app text-ink-secondary">
+                          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[14px] font-semibold text-ink-primary">
+                              {step.name}
+                            </span>
+                            {isInferred ? (
+                              <Badge variant="warning">Suggested</Badge>
+                            ) : null}
+                            {referencedIds.map((refId) => (
+                              <Badge key={refId} variant="default">
+                                Uses input: {inputsById[refId]?.name || refId}
+                              </Badge>
+                            ))}
+                          </div>
+                          <p className="text-[13px] text-ink-secondary">{step.intent}</p>
+                          {step.expected_outcomes.length > 0 ? (
+                            <p className="text-[12px] text-ink-muted">
+                              Expects: {step.expected_outcomes.map((o) => o.type.replaceAll("_", " ")).join(", ")}
+                            </p>
+                          ) : null}
+
+                          <details className="pt-1">
+                            <summary className="cursor-pointer text-[12px] font-medium text-ink-muted hover:text-ink-primary">
+                              Technical selector &amp; parameters
+                            </summary>
+                            <div className="mt-2 space-y-1.5 rounded-button border border-border bg-app p-3 font-mono text-[11.5px] text-ink-secondary">
+                              <div>
+                                action: {step.type} · id: {step.id}
+                              </div>
+                              {step.target?.accessible_name ? (
+                                <div>
+                                  target: {step.target.role || step.target.tag_name || "element"} &quot;{step.target.accessible_name}&quot;
+                                </div>
+                              ) : null}
+                              {Object.keys(step.parameters).length > 0 ? (
+                                <pre className="overflow-x-auto text-[11px]">
+                                  {JSON.stringify(step.parameters, null, 2)}
+                                </pre>
+                              ) : null}
+                            </div>
+                          </details>
+                        </div>
+                      </div>
+
+                      {isConstantParam ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={saving}
+                          onClick={() => void handlePromoteStepToVariable(step)}
+                        >
+                          Make Input
+                        </Button>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+
+          {/* 4. Expected Outputs & Permissions Summary */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section className="rounded-panel border border-border bg-surface p-5">
+              <h2 className="text-[15px] font-semibold text-ink-primary">
+                Expected Outputs ({workflow.definition.outputs.length})
+              </h2>
+              {workflow.definition.outputs.length === 0 ? (
+                <p className="mt-2 text-[13px] text-ink-secondary">
+                  This automation completes browser steps without structured data extraction.
+                </p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {workflow.definition.outputs.map((out) => (
+                    <li
+                      key={out.id}
+                      className="rounded-button border border-border bg-app px-3.5 py-2.5 text-[13px]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-ink-primary">{out.name}</span>
+                        <Badge variant="secondary">{out.type}</Badge>
+                      </div>
+                      {out.description ? (
+                        <p className="mt-1 text-[12px] text-ink-secondary">{out.description}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="rounded-panel border border-border bg-surface p-5">
+              <div className="flex items-center gap-2">
+                <Shield className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                <h2 className="text-[15px] font-semibold text-ink-primary">
+                  Authorized Scope
+                </h2>
+              </div>
+              <dl className="mt-3 space-y-2 text-[13px]">
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-ink-secondary">Allowed websites</dt>
+                  <dd className="text-right font-mono text-[12px] text-ink-primary">
+                    {workflow.definition.permissions.allowed_origins.join(", ")}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-ink-secondary">External navigation</dt>
+                  <dd className="text-ink-primary">
+                    {workflow.definition.permissions.allow_external_navigation
+                      ? "Permitted"
+                      : "Blocked"}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-ink-secondary">Execution approval</dt>
+                  <dd className="text-ink-primary">Required before running</dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="run" className="space-y-5">
+          {!isApproved ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-panel border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-5 py-4 text-[13px]">
+              <div>
+                <p className="font-semibold text-ink-primary">
+                  Review required before running
+                </p>
+                <p className="mt-0.5 text-ink-secondary">
+                  Review the browser actions and configurable inputs in the Review tab, then click Approve Automation to enable execution.
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => setActiveTab("review")}>
+                <span>Review Actions</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </div>
+          ) : (
+            <section
+              aria-label="Run configuration"
+              className="rounded-panel border border-[var(--accent-border)] bg-surface p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-[16px] font-semibold text-ink-primary">
+                    Run Configuration
+                  </h2>
+                  <p className="mt-0.5 text-[13px] text-ink-secondary">
+                    Runs only against{" "}
+                    <span className="font-mono text-ink-primary">
+                      {workflow.definition.permissions.allowed_origins.join(", ")}
+                    </span>
+                    .
+                  </p>
+                </div>
+              </div>
+
+              {workflow.definition.inputs.length > 0 ? (
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {workflow.definition.inputs.map((v) => (
+                    <label
+                      key={v.id}
+                      className="block space-y-1 text-[13px] font-medium text-ink-primary"
+                    >
+                      <span>
+                        {v.name} {v.required ? "*" : ""}
+                      </span>
+                      {v.description ? (
+                        <span className="block text-[11.5px] font-normal text-ink-secondary">
+                          {v.description}
+                        </span>
+                      ) : null}
+                      <Input
+                        className="h-9 text-[13px]"
+                        value={String(runInputs[v.id] ?? "")}
+                        onChange={(e) =>
+                          setRunInputs((prev) => ({ ...prev, [v.id]: e.target.value }))
+                        }
+                        placeholder={v.default !== undefined ? String(v.default) : ""}
+                      />
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setExecutionMode("headed")}
+                  className={cn(
+                    "flex items-start gap-3 rounded-button border p-3 text-left transition-surface",
+                    executionMode === "headed"
+                      ? "border-[var(--accent-border)] bg-[var(--accent-subtle)]"
+                      : "border-border bg-app hover:bg-hover"
+                  )}
+                >
+                  <Eye
+                    className={cn(
+                      "mt-0.5 h-4 w-4 shrink-0",
+                      executionMode === "headed" ? "text-accent-text" : "text-ink-muted"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-[13px] font-semibold text-ink-primary">
+                      Watch browser
+                    </p>
+                    <p className="text-[12px] text-ink-secondary">
+                      Open Chromium visibly so you can watch each step execute.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setExecutionMode("headless")}
+                  className={cn(
+                    "flex items-start gap-3 rounded-button border p-3 text-left transition-surface",
+                    executionMode === "headless"
+                      ? "border-[var(--accent-border)] bg-[var(--accent-subtle)]"
+                      : "border-border bg-app hover:bg-hover"
+                  )}
+                >
+                  <EyeOff
+                    className={cn(
+                      "mt-0.5 h-4 w-4 shrink-0",
+                      executionMode === "headless" ? "text-accent-text" : "text-ink-muted"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-[13px] font-semibold text-ink-primary">
+                      Run in background
+                    </p>
+                    <p className="text-[12px] text-ink-secondary">
+                      Execute Chromium invisibly without opening a browser window.
+                    </p>
+                  </div>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3.5">
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-primary">
+                  <input
+                    type="checkbox"
+                    checked={userConfirmed}
+                    onChange={(e) => setUserConfirmed(e.target.checked)}
+                    data-testid="confirm-execution-checkbox"
+                  />
+                  <span>Confirm running this automation on the authorized site</span>
+                </label>
+
+                <div className="flex items-center gap-2">
+                  {executing && activeExec ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => void handleCancelExecution()}
+                    >
+                      <Square className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Cancel</span>
+                    </Button>
+                  ) : null}
+
+                  <Button
+                    disabled={!userConfirmed || executing}
+                    onClick={() => void handleExecute()}
+                    data-testid="run-workflow-btn"
+                  >
+                    {executing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>{executing ? "Running Automation..." : "Run Automation"}</span>
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {executing ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-4 py-3 text-[13px]">
+              <div className="flex items-center gap-2.5">
+                <Loader2
+                  className="h-4 w-4 shrink-0 animate-spin text-accent-text"
+                  aria-hidden="true"
+                />
+                <span className="font-medium text-ink-primary">
+                  {getLiveExecutionLabel(execEvents, activeExec)}
+                </span>
+              </div>
+              <span className="font-mono text-[12px] tabular-nums text-ink-secondary">
+                {activeExec
+                  ? `${activeExec.completed_step_count}/${activeExec.total_steps} steps · `
+                  : ""}
+                {formatDurationMs(execElapsedMs)}
+              </span>
+            </div>
+          ) : null}
+
+          {activeExec?.status === "failed" ? (
+            <section
+              aria-label="Execution failure summary"
+              className="rounded-panel border border-[var(--status-error-border)] bg-[var(--status-error-bg)] p-4 text-[13px]"
+            >
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 font-semibold text-status-error">
+                    <XCircle className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      Execution stopped
+                      {activeExec.failed_step_id
+                        ? ` at step ${activeExec.failed_step_id}`
+                        : ""}
+                    </span>
+                  </div>
+                  <p className="text-ink-primary">
+                    {activeExec.error_summary ||
+                      "One of the browser actions did not complete as expected."}
+                  </p>
+                  <p className="text-[12px] text-ink-secondary">
+                    Completed {activeExec.completed_step_count} of {activeExec.total_steps} steps.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={`/executions/${encodeURIComponent(activeExec.execution_id)}`}>
+                      Inspect Failure
+                    </Link>
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setActiveTab("review")}>
+                    Review Workflow
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={!userConfirmed || executing}
+                    onClick={() => void handleExecute()}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Retry</span>
+                  </Button>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
+          {activeExec?.summary && activeExec.status !== "failed" ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface px-4 py-3 text-[13px]">
               <div>
                 <span className="font-semibold text-ink-primary">Summary: </span>
@@ -575,10 +1179,11 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
           ) : null}
 
           <AgentExecutionCanvas
-            title="Agentic Execution Pipeline"
+            title="Execution Activity"
+            pipelineMode="execution"
             nodeSpecs={EXECUTION_PIPELINE_NODES}
             events={execEvents}
-            layoutSeed={`${workflow.definition.permissions.allowed_origins.join(",")}:${workflow.id}`}
+            defaultViewMode="simplified"
           />
 
           {activeExec && activeExec.extracted_outputs.length > 0 ? (
@@ -606,186 +1211,41 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
               ))}
             </div>
           ) : null}
-
-          <section
-            aria-label="Variable configuration"
-            className="overflow-hidden rounded-panel border border-border bg-surface"
-          >
-            <button
-              type="button"
-              onClick={() => setVarConfigOpen((prev) => !prev)}
-              data-testid="toggle-vars-section"
-              className="flex w-full items-center justify-between px-4 py-3 text-left transition-surface hover:bg-hover"
-            >
-              <div className="flex items-center gap-2">
-                {varConfigOpen ? (
-                  <ChevronDown className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                )}
-                <span className="text-[14px] font-semibold text-ink-primary">
-                  Variables &amp; Constants ({workflow.definition.inputs.length})
-                </span>
-              </div>
-              <span className="text-[12px] text-ink-muted">
-                {varConfigOpen ? "Hide editor" : "Edit defaults & promote constants"}
-              </span>
-            </button>
-
-            {varConfigOpen ? (
-              <div className="border-t border-border p-4">
-                {workflow.definition.inputs.length === 0 ? (
-                  <p className="text-[13px] text-ink-secondary">
-                    No dynamic input variables declared. Expand Workflow Steps below to promote any constant step value into a reusable variable.
-                  </p>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {workflow.definition.inputs.map((variable) => (
-                      <div
-                        key={variable.id}
-                        className="space-y-2.5 rounded-button border border-border bg-app p-3.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <p className="text-[13px] font-semibold text-ink-primary">
-                              {variable.name}
-                            </p>
-                            <p className="font-mono text-[11px] text-ink-muted">
-                              {"{{inputs." + variable.id + "}}"} · {variable.type}
-                            </p>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            disabled={saving}
-                            onClick={() => void handleConvertVariableToConstant(variable.id)}
-                          >
-                            Convert to Constant
-                          </Button>
-                        </div>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <label className="text-[12px] text-ink-secondary">
-                            Label
-                            <Input
-                              className="mt-1 h-8 text-[12px]"
-                              defaultValue={variable.name}
-                              onBlur={(e) => {
-                                if (e.target.value && e.target.value !== variable.name) {
-                                  void handleUpdateVariable({
-                                    ...variable,
-                                    name: e.target.value,
-                                  });
-                                }
-                              }}
-                            />
-                          </label>
-                          <label className="text-[12px] text-ink-secondary">
-                            Default Value
-                            <Input
-                              className="mt-1 h-8 font-mono text-[12px]"
-                              defaultValue={
-                                variable.default !== null && variable.default !== undefined
-                                  ? String(variable.default)
-                                  : ""
-                              }
-                              onBlur={(e) => {
-                                if (e.target.value !== String(variable.default ?? "")) {
-                                  void handleUpdateVariable({
-                                    ...variable,
-                                    default: e.target.value,
-                                  });
-                                }
-                              }}
-                            />
-                          </label>
-                        </div>
-                        {variable.detection_reason ? (
-                          <p className="text-[11px] text-ink-muted">
-                            {variable.detection_reason}
-                          </p>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : null}
-          </section>
-
-          <section
-            aria-label="Ordered workflow steps"
-            className="overflow-hidden rounded-panel border border-border bg-surface"
-          >
-            <button
-              type="button"
-              onClick={() => setStepsOpen((prev) => !prev)}
-              data-testid="toggle-steps-section"
-              className="flex w-full items-center justify-between px-4 py-3 text-left transition-surface hover:bg-hover"
-            >
-              <div className="flex items-center gap-2">
-                {stepsOpen ? (
-                  <ChevronDown className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                )}
-                <span className="text-[14px] font-semibold text-ink-primary">
-                  Workflow Steps ({workflow.definition.steps.length})
-                </span>
-              </div>
-              <span className="text-[12px] text-ink-muted">
-                {stepsOpen ? "Collapse steps" : "Inspect generated step list"}
-              </span>
-            </button>
-
-            {stepsOpen ? (
-              <div className="divide-y divide-border border-t border-border">
-                {workflow.definition.steps.map((step, idx) => {
-                  const rawVal = step.parameters.value ?? step.parameters.option_value;
-                  const isConstantParam =
-                    (step.type === "fill" || step.type === "select") &&
-                    typeof rawVal === "string" &&
-                    !rawVal.includes("{{");
-                  return (
-                    <div
-                      key={step.id}
-                      className="flex flex-col justify-between gap-2 px-4 py-3 sm:flex-row sm:items-center"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[11px] text-ink-muted">
-                            {idx + 1}. {step.id}
-                          </span>
-                          <Badge variant="secondary">{step.type}</Badge>
-                          <span className="text-[13px] font-medium text-ink-primary">
-                            {step.name}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[12px] text-ink-secondary">{step.intent}</p>
-                        {Object.keys(step.parameters).length > 0 ? (
-                          <p className="mt-1 truncate font-mono text-[11px] text-ink-muted">
-                            params: {JSON.stringify(step.parameters)}
-                          </p>
-                        ) : null}
-                      </div>
-                      {isConstantParam ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={saving}
-                          onClick={() => void handlePromoteStepToVariable(step.id)}
-                        >
-                          Promote to Variable
-                        </Button>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
-          </section>
         </TabsContent>
 
-        <TabsContent value="permissions" className="space-y-4">
+        <TabsContent value="json" className="space-y-4">
+          <div className="grid divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface text-[12px] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+            <div className="px-4 py-3">
+              <span className="block text-[11px] text-ink-muted">Workflow ID</span>
+              <span className="font-mono text-ink-primary">{workflow.id}</span>
+            </div>
+            <div className="px-4 py-3">
+              <span className="block text-[11px] text-ink-muted">Source Recording</span>
+              {workflow.source_recording_id ? (
+                <Link
+                  href={`/recordings/${encodeURIComponent(workflow.source_recording_id)}`}
+                  className="font-mono text-accent-text hover:underline"
+                >
+                  {workflow.source_recording_id}
+                </Link>
+              ) : (
+                <span className="font-mono text-ink-muted">—</span>
+              )}
+            </div>
+            <div className="px-4 py-3">
+              <span className="block text-[11px] text-ink-muted">Approved Hash</span>
+              <span className="block truncate font-mono text-ink-primary">
+                {workflow.approval_hash || "Unapproved"}
+              </span>
+            </div>
+            <div className="px-4 py-3">
+              <span className="block text-[11px] text-ink-muted">Last Updated</span>
+              <span className="font-mono tabular-nums text-ink-primary">
+                {formatTimestamp(workflow.updated_at)}
+              </span>
+            </div>
+          </div>
+
           <div className="rounded-panel border border-border bg-surface p-5">
             <div className="flex items-center gap-2 text-[14px] font-semibold text-ink-primary">
               <Shield className="h-4 w-4 text-accent-text" aria-hidden="true" />
@@ -795,25 +1255,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
               {JSON.stringify(workflow.definition.permissions, null, 2)}
             </pre>
           </div>
-          <div className="rounded-panel border border-border bg-surface p-5">
-            <p className="text-[14px] font-semibold text-ink-primary">
-              Future Autonomous Configuration (Disabled in Phase 2)
-            </p>
-            <pre className="mt-3 overflow-x-auto rounded border border-border bg-app p-3 font-mono text-[12px] text-ink-secondary">
-              {JSON.stringify(
-                {
-                  trigger_preferences: workflow.definition.trigger_preferences,
-                  reporting: workflow.definition.reporting,
-                  monitoring: workflow.definition.monitoring,
-                },
-                null,
-                2
-              )}
-            </pre>
-          </div>
-        </TabsContent>
 
-        <TabsContent value="json">
           <JsonPreview data={workflow} filename={`${workflow.id}.json`} />
         </TabsContent>
       </Tabs>

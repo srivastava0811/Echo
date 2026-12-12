@@ -3,9 +3,26 @@
 import { Activity, Clock, Cpu, Shield, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { ExecutionEvent, PipelineNodeDefinition } from "@/types/events";
 import type { CanvasNodeStatus } from "@/components/canvas/pipeline-node";
+import type { ExecutionEvent, PipelineNodeDefinition } from "@/types/events";
 import { formatDurationMs, formatTimestamp } from "@/utils/format";
+
+function getCategoryLabel(kind: PipelineNodeDefinition["kind"]): string {
+  switch (kind) {
+    case "agent":
+      return "AI Agent";
+    case "browser":
+      return "Browser Execution";
+    case "validation":
+      return "Validation";
+    case "approval":
+      return "Human Review";
+    case "artifact":
+      return "Output";
+    default:
+      return "Service";
+  }
+}
 
 export function NodeInspectorPanel({
   nodeSpec,
@@ -21,7 +38,7 @@ export function NodeInspectorPanel({
   if (!nodeSpec) {
     return (
       <div className="rounded-panel border border-border bg-surface p-5 text-[13px] text-ink-secondary">
-        Select a pipeline node on the canvas to inspect its observed execution events, latency, and telemetry.
+        Select a node on the canvas to inspect its activity, timing, and structured details.
       </div>
     );
   }
@@ -37,14 +54,14 @@ export function NodeInspectorPanel({
   return (
     <aside
       data-testid="node-inspector-panel"
-      aria-label="Pipeline Node Inspector"
+      aria-label="Node Inspector"
       className="flex flex-col rounded-panel border border-border bg-surface"
     >
       <div className="border-b border-border px-4 py-3.5">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-              {nodeSpec.phase === "phase3" ? "Phase 3 Contract" : "Pipeline Node"}
+            <p className="text-[11px] font-medium tracking-wide text-ink-muted">
+              {getCategoryLabel(nodeSpec.kind)}
             </p>
             <h3 className="mt-0.5 text-[15px] font-semibold text-ink-primary">
               {nodeSpec.label}
@@ -97,9 +114,11 @@ export function NodeInspectorPanel({
           </div>
           <div className="rounded-button border border-border bg-app px-2.5 py-1.5">
             <span className="flex items-center gap-1 text-[11px] text-ink-muted">
-              <Activity className="h-3 w-3" aria-hidden="true" /> Events
+              <Activity className="h-3 w-3" aria-hidden="true" /> Activity
             </span>
-            <span className="font-mono tabular-nums text-ink-primary">{events.length}</span>
+            <span className="font-mono tabular-nums text-ink-primary">
+              {events.length} {events.length === 1 ? "event" : "events"}
+            </span>
           </div>
         </div>
 
@@ -127,15 +146,11 @@ export function NodeInspectorPanel({
         ) : null}
       </div>
 
-      <div className="max-h-[360px] space-y-2.5 overflow-y-auto p-4">
+      <div className="max-h-[340px] space-y-2.5 overflow-y-auto p-4">
         {events.length === 0 ? (
           <div className="flex items-start gap-2 text-[12px] text-ink-muted">
             <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {nodeSpec.phase === "phase3"
-                ? "Not invoked in Phase 2. Reserved for Phase 3 recovery and AI reporting."
-                : "No events recorded for this node yet."}
-            </span>
+            <span>No activity recorded for this stage yet.</span>
           </div>
         ) : (
           events.map((evt) => (
@@ -144,8 +159,8 @@ export function NodeInspectorPanel({
               className="rounded-button border border-border bg-app p-2.5 text-[12px]"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-medium text-ink-primary">
-                  #{evt.sequence_number} {evt.event_type}
+                <span className="text-[11px] font-medium text-ink-primary">
+                  {evt.event_type}
                 </span>
                 <span className="font-mono text-[10px] tabular-nums text-ink-muted">
                   {formatTimestamp(evt.timestamp)}
@@ -153,9 +168,14 @@ export function NodeInspectorPanel({
               </div>
               <p className="mt-1 text-[12px] text-ink-secondary">{evt.message}</p>
               {Object.keys(evt.metadata).length > 0 ? (
-                <pre className="mt-1.5 overflow-x-auto rounded border border-border bg-surface p-2 font-mono text-[11px] text-ink-muted">
-                  {JSON.stringify(evt.metadata, null, 2)}
-                </pre>
+                <details className="mt-1.5">
+                  <summary className="cursor-pointer text-[11px] font-medium text-ink-muted hover:text-ink-primary">
+                    Technical metadata
+                  </summary>
+                  <pre className="mt-1 overflow-x-auto rounded border border-border bg-surface p-2 font-mono text-[11px] text-ink-muted">
+                    {JSON.stringify(evt.metadata, null, 2)}
+                  </pre>
+                </details>
               ) : null}
             </div>
           ))

@@ -25,8 +25,8 @@ vi.mock("@/services/health-service", () => ({
   getBackendHealth: vi.fn().mockRejectedValue(new Error("Offline")),
 }));
 
-describe("AppShell Sidebar collapse & disabled future routes", () => {
-  it("renders active Workspace/System links including Workflows and Executions, disabled Analytics, and persists collapse state", () => {
+describe("AppShell Sidebar navigation & Obsidian Studio labels", () => {
+  it("renders functional Workspace/System links, omits dev phase labels, and persists collapse state", () => {
     window.localStorage.clear();
     render(
       <AppShell>
@@ -38,6 +38,10 @@ describe("AppShell Sidebar collapse & disabled future routes", () => {
       "aria-current",
       "page"
     );
+    expect(screen.getByRole("link", { name: "Recordings" })).toHaveAttribute(
+      "href",
+      "/recordings"
+    );
     expect(screen.getByRole("link", { name: "Workflows" })).toHaveAttribute(
       "href",
       "/workflows"
@@ -46,7 +50,14 @@ describe("AppShell Sidebar collapse & disabled future routes", () => {
       "href",
       "/executions"
     );
-    expect(screen.getByText("Analytics").closest("[aria-disabled='true']")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/settings"
+    );
+
+    expect(screen.queryByText("Analytics")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Phase 1\.5/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Echo Studio")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(window.localStorage.getItem("echo-sidebar-collapsed")).toBe("true");

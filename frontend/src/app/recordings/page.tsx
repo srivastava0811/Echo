@@ -7,6 +7,7 @@ import { RecordingTable } from "@/components/recordings/recording-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { NewAutomationDialog } from "@/components/studio/new-automation-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
@@ -65,27 +66,30 @@ export default function RecordingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Recordings"
-        description="Manage sanitized browser demonstrations stored in the local repository."
+        description="Browser demonstrations captured with the Echo extension, ready to turn into automations."
         meta={
           !loading ? (
-            <Badge variant="secondary" className="font-mono tabular-nums">
+            <Badge variant="secondary" className="tabular-nums">
               {total} total
             </Badge>
           ) : null
         }
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void refresh()}
-            disabled={loading}
-          >
-            <RefreshCw
-              className={loading ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
-              aria-hidden="true"
-            />
-            <span>Refresh</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void refresh()}
+              disabled={loading}
+            >
+              <RefreshCw
+                className={loading ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"}
+                aria-hidden="true"
+              />
+              <span>Refresh</span>
+            </Button>
+            <NewAutomationDialog size="sm" />
+          </div>
         }
       />
 
@@ -170,11 +174,7 @@ export default function RecordingsPage() {
           icon={FileVideo2}
           title="No recordings found"
           description="Record an authorized demonstration session using the Echo Chrome extension to inspect it here."
-          action={
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/settings">View extension setup</Link>
-            </Button>
-          }
+          action={<NewAutomationDialog size="sm" />}
         />
       ) : filtered.length === 0 ? (
         <EmptyState

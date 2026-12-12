@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Download } from "lucide-react";
+import { Download, Eye, GitBranch } from "lucide-react";
 import { DeleteRecordingDialog } from "@/components/recordings/delete-recording-dialog";
 import { StatusIndicator } from "@/components/shared/status-indicator";
 import { Button } from "@/components/ui/button";
@@ -77,69 +77,82 @@ export function RecordingTable({
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead>Recording</TableHead>
+            <TableHead>Demonstration</TableHead>
             <TableHead>Website</TableHead>
-            <TableHead>Events</TableHead>
+            <TableHead>Actions</TableHead>
             <TableHead>Duration</TableHead>
             <TableHead>Created</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead className="text-right">Workflow</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {recordings.map((rec) => (
-            <TableRow key={rec.id}>
-              <TableCell>
-                <Link
-                  href={`/recordings/${encodeURIComponent(rec.id)}`}
-                  className="block font-medium text-ink-primary transition-surface hover:text-accent-text"
-                >
-                  {rec.name}
-                </Link>
-                <span className="font-mono text-[11px] text-ink-muted">{rec.id}</span>
-              </TableCell>
-              <TableCell className="font-mono text-[12px] text-ink-secondary">
-                {rec.authorized_origin}
-              </TableCell>
-              <TableCell className="font-mono text-[12px] tabular-nums text-ink-primary">
-                {rec.event_count}
-              </TableCell>
-              <TableCell className="font-mono text-[12px] tabular-nums text-ink-secondary">
-                {formatDurationMs(rec.duration_ms)}
-              </TableCell>
-              <TableCell className="text-[12px] tabular-nums text-ink-secondary">
-                {formatTimestamp(rec.created_at)}
-              </TableCell>
-              <TableCell>
-                <StatusIndicator status={rec.status} />
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center justify-end gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Export ${rec.name} JSON`}
-                    disabled={exportingId === rec.id}
-                    onClick={() => void handleExport(rec)}
+          {recordings.map((rec) => {
+            let host = rec.authorized_origin;
+            try {
+              host = new URL(rec.authorized_origin).host;
+            } catch {
+              // preserve full origin if unparseable
+            }
+            return (
+              <TableRow key={rec.id}>
+                <TableCell>
+                  <Link
+                    href={`/recordings/${encodeURIComponent(rec.id)}`}
+                    className="block font-medium text-ink-primary transition-surface hover:text-accent-text"
                   >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                  <DeleteRecordingDialog
-                    recordingName={rec.name}
-                    deleting={deletingId === rec.id}
-                    onConfirmDelete={() => handleDelete(rec)}
-                    iconOnly
-                  />
-                  <Button variant="outline" size="sm" asChild className="ml-1">
-                    <Link href={`/recordings/${encodeURIComponent(rec.id)}`}>
-                      <span>Inspect</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
+                    {rec.name}
+                  </Link>
+                  <span className="text-[11px] text-ink-muted">
+                    {rec.description || "Browser demonstration"}
+                  </span>
+                </TableCell>
+                <TableCell className="text-[13px] text-ink-secondary">{host}</TableCell>
+                <TableCell className="text-[13px] tabular-nums text-ink-primary">
+                  {rec.event_count}
+                </TableCell>
+                <TableCell className="text-[13px] tabular-nums text-ink-secondary">
+                  {formatDurationMs(rec.duration_ms)}
+                </TableCell>
+                <TableCell className="text-[12px] tabular-nums text-ink-secondary">
+                  {formatTimestamp(rec.created_at)}
+                </TableCell>
+                <TableCell>
+                  <StatusIndicator status={rec.status} />
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center justify-end gap-1">
+                    <Button variant="ghost" size="icon" asChild aria-label={`View ${rec.name}`}>
+                      <Link href={`/recordings/${encodeURIComponent(rec.id)}`}>
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Export ${rec.name} JSON`}
+                      disabled={exportingId === rec.id}
+                      onClick={() => void handleExport(rec)}
+                    >
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                    <DeleteRecordingDialog
+                      recordingName={rec.name}
+                      deleting={deletingId === rec.id}
+                      onConfirmDelete={() => handleDelete(rec)}
+                      iconOnly
+                    />
+                    <Button size="sm" asChild className="ml-1">
+                      <Link href={`/recordings/${encodeURIComponent(rec.id)}?action=build`}>
+                        <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Create Workflow</span>
+                      </Link>
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </div>

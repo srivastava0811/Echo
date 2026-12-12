@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Clock,
   Download,
   GitBranch,
+  Globe,
   Loader2,
   ShieldCheck,
   Square,
@@ -19,6 +22,7 @@ import { EventTimeline } from "@/components/recordings/event-timeline";
 import { JsonPreview } from "@/components/recordings/json-preview";
 import { ErrorState } from "@/components/shared/error-state";
 import { StatusIndicator } from "@/components/shared/status-indicator";
+import { StudioStageIndicator } from "@/components/studio/studio-stage-indicator";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -33,6 +37,80 @@ import {
 } from "@/types/events";
 import { formatDurationMs, formatTimestamp } from "@/utils/format";
 
+function getFriendlyGenerationStatus(
+  events: ExecutionEvent[],
+  generating: boolean,
+  run: GenerationRunRecord | null
+): { title: string; detail: string } {
+  if (run?.status === "completed") {
+    return {
+      title: "Automation ready for review",
+      detail: "Echo synthesized reusable steps and configurable inputs from your demonstration.",
+    };
+  }
+  if (run?.status === "cancelled") {
+    return {
+      title: "Workflow generation cancelled",
+      detail: "You can restart generation anytime from this recording.",
+    };
+  }
+  if (run?.status === "failed") {
+    return {
+      title: "Workflow generation stopped",
+      detail: run.error_message || "An error occurred while synthesizing this workflow.",
+    };
+  }
+  if (!generating && events.length === 0) {
+    return {
+      title: "Ready to build automation",
+      detail: "Click Create Workflow to let Echo interpret your demonstration and generate steps.",
+    };
+  }
+  const latest = events[events.length - 1];
+  if (!latest) {
+    return {
+      title: "Preparing your demonstration...",
+      detail: "Validating sanitized recording events before analysis.",
+    };
+  }
+  switch (latest.node_id) {
+    case "recording_input":
+    case "recording_validation":
+      return {
+        title: "Preparing your demonstration...",
+        detail: latest.message || "Checking authorized origin and event sequence.",
+      };
+    case "interpreter_agent":
+    case "interpretation_validation":
+      return {
+        title: "Understanding your task & identifying reusable inputs...",
+        detail: latest.message || "Extracting user intent and candidate parameters.",
+      };
+    case "workflow_builder_agent":
+      return {
+        title: "Building your automation...",
+        detail: latest.message || "Synthesizing browser actions and expected outcomes.",
+      };
+    case "schema_validation":
+    case "security_policy":
+    case "persist_draft":
+      return {
+        title: "Checking workflow actions and safety rules...",
+        detail: latest.message || "Validating domains, selectors, and schema rules.",
+      };
+    case "user_approval":
+      return {
+        title: "Preparing your workflow for review...",
+        detail: latest.message || "Draft saved and awaiting your approval.",
+      };
+    default:
+      return {
+        title: "Building automation...",
+        detail: latest.message || "Processing recorded interactions.",
+      };
+  }
+}
+
 export function RecordingDetailView({ recordingId }: { recordingId: string }) {
   const router = useRouter();
   const { notify } = useToast();
@@ -44,7 +122,9 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
   const [generationRun, setGenerationRun] = useState<GenerationRunRecord | null>(null);
   const [generationEvents, setGenerationEvents] = useState<ExecutionEvent[]>([]);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const unsubRef = useRef<(() => void) | null>(null);
+  const autoBuildTriggeredRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -52,7 +132,17 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
     };
   }, []);
 
-  async function handleGenerateWorkflow() {
+  useEffect(() => {
+    if (!generating) return;
+    const started = Date.now();
+    setElapsedMs(0);
+    const interval = window.setInterval(() => {
+      setElapsedMs(Date.now() - started);
+    }, 250);
+    return () => window.clearInterval(interval);
+  }, [generating]);
+
+  const handleGenerateWorkflow = useCallback(async () => {
     if (!recording || generating) return;
     setGenerationError(null);
     setGenerationEvents([]);
@@ -77,7 +167,7 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
               setGenerationRun(run);
               setGenerating(false);
               if (run.status === "completed") {
-                notify({ title: "Workflow draft generated", tone: "success" });
+                notify({ title: "Automation draft ready for review", tone: "success" });
               } else if (run.status === "failed") {
                 setGenerationError(run.error_message || "Workflow generation failed.");
               }
@@ -93,7 +183,17 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
       setGenerating(false);
       notify({ title: msg, tone: "error" });
     }
-  }
+  }, [generating, notify, recording]);
+
+  useEffect(() => {
+    if (!recording || autoBuildTriggeredRef.current) return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("action") === "build") {
+      autoBuildTriggeredRef.current = true;
+      void handleGenerateWorkflow();
+    }
+  }, [handleGenerateWorkflow, recording]);
 
   async function handleCancelGeneration() {
     if (!generationRun && unsubRef.current) {
@@ -150,9 +250,24 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
     recording?.events[0] ??
     null;
 
+  let hostLabel = recording?.authorized_origin ?? "";
+  if (recording) {
+    try {
+      hostLabel = new URL(recording.authorized_origin).host;
+    } catch {
+      hostLabel = recording.authorized_origin;
+    }
+  }
+
+  const progressCopy = getFriendlyGenerationStatus(
+    generationEvents,
+    generating,
+    generationRun
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/recordings"
           className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-secondary transition-surface hover:text-ink-primary"
@@ -178,35 +293,77 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
         />
       ) : (
         <>
-          <header className="space-y-4 border-b border-border pb-5">
+          <StudioStageIndicator
+            activeStage={activeTab === "generation" ? "build" : "record"}
+            completedStages={
+              generationRun?.status === "completed"
+                ? ["record", "build"]
+                : activeTab === "generation"
+                  ? ["record"]
+                  : []
+            }
+            workflowHref={
+              generationRun?.workflow_id
+                ? `/workflows/${encodeURIComponent(generationRun.workflow_id)}`
+                : null
+            }
+            statusLabel={
+              generating
+                ? "Building automation..."
+                : generationRun?.status === "completed"
+                  ? "Draft ready for review"
+                  : `${recording.event_count} actions recorded`
+            }
+          />
+
+          <header className="space-y-3 border-b border-border pb-5">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-              <div className="min-w-0">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.02em] text-ink-primary">
+                  <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-primary">
                     {recording.name}
                   </h1>
                   <StatusIndicator status={recording.status} />
                 </div>
+
                 {recording.description ? (
-                  <p className="mt-1.5 max-w-2xl text-[14px] text-ink-secondary">
+                  <p className="max-w-2xl text-[14px] text-ink-secondary">
                     {recording.description}
                   </p>
                 ) : null}
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[13px] text-ink-secondary">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Globe className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                    <span>{hostLabel}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <Clock className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                    <span>{formatDurationMs(recording.duration_ms)}</span>
+                  </span>
+                  <span className="tabular-nums">
+                    {recording.event_count}{" "}
+                    {recording.event_count === 1 ? "action" : "actions"}
+                  </span>
+                  <span className="text-ink-muted tabular-nums">
+                    Recorded {formatTimestamp(recording.created_at)}
+                  </span>
+                </div>
               </div>
 
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <Button
-                  size="sm"
+                  size="default"
                   onClick={() => void handleGenerateWorkflow()}
                   disabled={generating}
                   data-testid="generate-workflow-btn"
                 >
                   {generating ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
-                    <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                    <GitBranch className="h-4 w-4" aria-hidden="true" />
                   )}
-                  <span>{generating ? "Generating..." : "Generate Workflow"}</span>
+                  <span>{generating ? "Building Automation..." : "Create Workflow"}</span>
                 </Button>
                 <Button variant="outline" size="sm" onClick={handleExportJson}>
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -219,61 +376,15 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
                 />
               </div>
             </div>
-
-            <div className="grid divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface text-[12px] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-5">
-              <div className="px-4 py-2.5">
-                <span className="block text-[11px] text-ink-muted">Recording ID</span>
-                <span className="font-mono text-ink-primary">{recording.id}</span>
-              </div>
-              <div className="px-4 py-2.5">
-                <span className="block text-[11px] text-ink-muted">Authorized Origin</span>
-                <span className="block truncate font-mono text-ink-primary">
-                  {recording.authorized_origin}
-                </span>
-              </div>
-              <div className="px-4 py-2.5">
-                <span className="block text-[11px] text-ink-muted">Duration</span>
-                <span className="font-mono tabular-nums text-ink-primary">
-                  {formatDurationMs(recording.duration_ms)}
-                </span>
-              </div>
-              <div className="px-4 py-2.5">
-                <span className="block text-[11px] text-ink-muted">Events</span>
-                <span className="font-mono tabular-nums text-ink-primary">
-                  {recording.event_count} ({recording.processing_stats.received_events} raw)
-                </span>
-              </div>
-              <div className="px-4 py-2.5">
-                <span className="block text-[11px] text-ink-muted">Sanitization</span>
-                <span className="inline-flex items-center gap-1 font-mono tabular-nums text-ink-primary">
-                  <ShieldCheck className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
-                  <span>
-                    {recording.processing_stats.dropped_sensitive_events} dropped ·{" "}
-                    {recording.processing_stats.redacted_fields} redacted
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px] text-ink-muted">
-              <span className="tabular-nums">
-                Created: {formatTimestamp(recording.created_at)}
-              </span>
-              <span className="truncate font-mono">
-                Start URL: {recording.start_url}
-              </span>
-            </div>
           </header>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList>
               <TabsTrigger value="inspector">
-                Interaction Inspector ({recording.events.length})
+                Demonstration ({recording.events.length})
               </TabsTrigger>
-              <TabsTrigger value="generation">
-                Agent Generation Canvas
-              </TabsTrigger>
-              <TabsTrigger value="json">Structured JSON</TabsTrigger>
+              <TabsTrigger value="generation">Build Automation</TabsTrigger>
+              <TabsTrigger value="json">Technical &amp; Structured JSON</TabsTrigger>
             </TabsList>
 
             <TabsContent value="inspector">
@@ -294,31 +405,68 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
 
             <TabsContent value="generation">
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface px-4 py-3">
-                  <div>
-                    <p className="text-[13px] font-semibold text-ink-primary">
-                      Workflow Generation Pipeline
-                    </p>
-                    <p className="text-[12px] text-ink-secondary">
-                      Deterministic Orchestrator running Interpreter Agent and Workflow Builder Agent.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-panel border border-border bg-surface px-5 py-4">
+                  <div className="flex min-w-0 items-start gap-3">
                     {generating ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void handleCancelGeneration()}
-                      >
-                        <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Cancel</span>
+                      <Loader2
+                        className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-accent-text"
+                        aria-hidden="true"
+                      />
+                    ) : generationRun?.status === "failed" ? (
+                      <AlertCircle
+                        className="mt-0.5 h-5 w-5 shrink-0 text-status-error"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <GitBranch
+                        className="mt-0.5 h-5 w-5 shrink-0 text-accent-text"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold text-ink-primary">
+                        {progressCopy.title}
+                      </p>
+                      <p className="mt-0.5 text-[13px] text-ink-secondary">
+                        {progressCopy.detail}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {generating ? (
+                      <>
+                        <span className="font-mono text-[12px] tabular-nums text-ink-muted">
+                          {formatDurationMs(elapsedMs)}
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleCancelGeneration()}
+                        >
+                          <Square className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Cancel</span>
+                        </Button>
+                      </>
+                    ) : null}
+
+                    {!generating &&
+                    generationRun?.status !== "completed" &&
+                    generationEvents.length === 0 &&
+                    !generationError ? (
+                      <Button size="sm" onClick={() => void handleGenerateWorkflow()}>
+                        <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Create Workflow</span>
                       </Button>
                     ) : null}
+
                     {generationRun?.workflow_id ? (
-                      <Button size="sm" asChild>
-                        <Link href={`/workflows/${encodeURIComponent(generationRun.workflow_id)}`}>
-                          <span>Review Draft Workflow</span>
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Button size="default" asChild data-testid="review-draft-workflow-btn">
+                        <Link
+                          href={`/workflows/${encodeURIComponent(generationRun.workflow_id)}`}
+                        >
+                          <span>Review Automation</span>
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </Link>
                       </Button>
                     ) : null}
@@ -333,46 +481,98 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
                   />
                 ) : null}
 
-                {generationRun ? (
-                  <div className="grid gap-3 rounded-panel border border-border bg-surface px-4 py-3 text-[12px] sm:grid-cols-4">
-                    <div>
-                      <span className="block text-[11px] text-ink-muted">Status</span>
-                      <span className="font-mono font-medium text-ink-primary">
-                        {generationRun.status}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] text-ink-muted">Model Calls</span>
-                      <span className="font-mono tabular-nums text-ink-primary">
-                        {generationRun.model_calls}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] text-ink-muted">Tokens (In / Out)</span>
-                      <span className="font-mono tabular-nums text-ink-primary">
-                        {generationRun.total_input_tokens} / {generationRun.total_output_tokens}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] text-ink-muted">Est. Cost / Duration</span>
-                      <span className="font-mono tabular-nums text-ink-primary">
-                        ${generationRun.estimated_cost_usd.toFixed(5)} ·{" "}
-                        {formatDurationMs(generationRun.duration_ms)}
-                      </span>
-                    </div>
-                  </div>
-                ) : null}
-
                 <AgentExecutionCanvas
-                  title="Generation Pipeline"
+                  title="Automation Build Pipeline"
+                  pipelineMode="generation"
                   nodeSpecs={GENERATION_PIPELINE_NODES}
                   events={generationEvents}
-                  layoutSeed={`${recording.authorized_origin}:${recording.id}`}
+                  defaultViewMode="simplified"
                 />
+
+                {generationRun ? (
+                  <details className="rounded-panel border border-border bg-surface px-4 py-3 text-[12px]">
+                    <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink-primary">
+                      Technical build summary ({formatDurationMs(generationRun.duration_ms)} ·{" "}
+                      {generationRun.model_calls} model call
+                      {generationRun.model_calls === 1 ? "" : "s"})
+                    </summary>
+                    <div className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-4">
+                      <div>
+                        <span className="block text-[11px] text-ink-muted">Status</span>
+                        <span className="font-mono font-medium text-ink-primary">
+                          {generationRun.status}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] text-ink-muted">Model Calls</span>
+                        <span className="font-mono tabular-nums text-ink-primary">
+                          {generationRun.model_calls}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] text-ink-muted">
+                          Tokens (In / Out)
+                        </span>
+                        <span className="font-mono tabular-nums text-ink-primary">
+                          {generationRun.total_input_tokens} /{" "}
+                          {generationRun.total_output_tokens}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] text-ink-muted">
+                          Est. Cost / Duration
+                        </span>
+                        <span className="font-mono tabular-nums text-ink-primary">
+                          ${generationRun.estimated_cost_usd.toFixed(5)} ·{" "}
+                          {formatDurationMs(generationRun.duration_ms)}
+                        </span>
+                      </div>
+                    </div>
+                  </details>
+                ) : null}
               </div>
             </TabsContent>
 
-            <TabsContent value="json">
+            <TabsContent value="json" className="space-y-4">
+              <div className="grid divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface text-[12px] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+                <div className="px-4 py-3">
+                  <span className="block text-[11px] text-ink-muted">Recording ID</span>
+                  <span className="font-mono text-ink-primary">{recording.id}</span>
+                </div>
+                <div className="px-4 py-3">
+                  <span className="block text-[11px] text-ink-muted">Authorized Origin</span>
+                  <span className="block truncate font-mono text-ink-primary">
+                    {recording.authorized_origin}
+                  </span>
+                </div>
+                <div className="px-4 py-3">
+                  <span className="block text-[11px] text-ink-muted">Event Pipeline</span>
+                  <span className="font-mono tabular-nums text-ink-primary">
+                    {recording.event_count} kept ({recording.processing_stats.received_events} raw)
+                  </span>
+                </div>
+                <div className="px-4 py-3">
+                  <span className="block text-[11px] text-ink-muted">Privacy Sanitization</span>
+                  <span className="inline-flex items-center gap-1 font-mono tabular-nums text-ink-primary">
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 text-status-success"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {recording.processing_stats.dropped_sensitive_events} dropped ·{" "}
+                      {recording.processing_stats.redacted_fields} redacted
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-panel border border-border bg-surface px-4 py-3 text-[12px] text-ink-secondary">
+                <span className="font-medium text-ink-primary">Start URL: </span>
+                <span className="break-all font-mono text-ink-muted">
+                  {recording.start_url}
+                </span>
+              </div>
+
               <JsonPreview data={recording} filename={`${recording.id}.json`} />
             </TabsContent>
           </Tabs>

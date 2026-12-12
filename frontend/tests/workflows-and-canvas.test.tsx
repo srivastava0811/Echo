@@ -1,12 +1,18 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentExecutionCanvas } from "@/components/canvas/agent-execution-canvas";
+import {
+  computeDirectedPositions,
+  pickDirectedEdgeSpec,
+  pickShortestHandles,
+} from "@/components/canvas/canvas-layouts";
 import { ExecutionDetailView } from "@/components/executions/execution-detail-view";
 import { WorkflowDetailView } from "@/components/workflows/workflow-detail-view";
 import { executionsService } from "@/services/executions-service";
 import { runEventsClient } from "@/services/run-events-client";
 import { workflowsService } from "@/services/workflows-service";
 import {
+  EXECUTION_PIPELINE_NODES,
   GENERATION_PIPELINE_NODES,
   type ExecutionEvent,
 } from "@/types/events";
@@ -49,7 +55,7 @@ const SAMPLE_WORKFLOW: WorkflowRecord = {
     errors: [],
     warnings: [],
     workflow_id: "wf_test_01",
-    step_count: 2,
+    step_count: 3,
     input_count: 1,
   },
   definition: {
@@ -71,7 +77,15 @@ const SAMPLE_WORKFLOW: WorkflowRecord = {
         detection_reason: "Entered into searchbox",
       },
     ],
-    outputs: [],
+    outputs: [
+      {
+        id: "products",
+        name: "Matching Products",
+        type: "array",
+        source_step_id: "step_003",
+        approved: false,
+      },
+    ],
     permissions: {
       allowed_domains: ["localhost"],
       allowed_origins: ["http://localhost:8080"],
@@ -117,6 +131,18 @@ const SAMPLE_WORKFLOW: WorkflowRecord = {
         requires_approval: false,
         repeatable: true,
         source_event_ids: ["evt_2"],
+        next_step: "step_003",
+      },
+      {
+        id: "step_003",
+        type: "extract",
+        name: "Collect Product Details",
+        intent: "Collect visible product cards after filtering",
+        parameters: { output_key: "products", collection_selector: ".product-card" },
+        expected_outcomes: [],
+        requires_approval: false,
+        repeatable: true,
+        source_event_ids: [],
         next_step: null,
       },
     ],
@@ -188,12 +214,12 @@ const SAMPLE_EXECUTION: ExecutionRecord = {
   },
 };
 
-describe("Phase 2 Canvas, Workflow Review, and Execution Detail", () => {
+describe("Phase 2.5 Obsidian Studio Canvas, Review, and Execution", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("renders AgentExecutionCanvas nodes from real ExecutionEvent stream and updates Inspector", () => {
+  it("supports Simplified, Detailed Trace, and accessible List modes without Phase 3 standby nodes", () => {
     const events: ExecutionEvent[] = [
       {
         id: "re_1",
@@ -217,19 +243,21 @@ describe("Phase 2 Canvas, Workflow Review, and Execution Detail", () => {
 
     render(
       <AgentExecutionCanvas
-        title="Generation Pipeline"
+        title="Automation Build Pipeline"
+        pipelineMode="generation"
         nodeSpecs={GENERATION_PIPELINE_NODES}
         events={events}
       />
     );
 
-    expect(screen.getByTestId("canvas-node-interpreter_agent")).toBeInTheDocument();
+    // Simplified is the default view
+    expect(screen.getByTestId("canvas-node-stage_understand")).toBeInTheDocument();
     expect(screen.queryByTestId("node-inspector-panel")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Phase 3 Standby/i)).not.toBeInTheDocument();
 
-    const layoutBtn = screen.getByTestId("cycle-layout-btn");
-    const initialLabel = layoutBtn.textContent;
-    fireEvent.click(layoutBtn);
-    expect(layoutBtn.textContent).not.toBe(initialLabel);
+    // Switch to Detailed Trace to inspect individual stages
+    fireEvent.click(screen.getByTestId("canvas-mode-detailed"));
+    expect(screen.getByTestId("canvas-node-interpreter_agent")).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("canvas-node-interpreter_agent"));
     expect(screen.getByTestId("node-inspector-panel")).toBeInTheDocument();
@@ -238,9 +266,18 @@ describe("Phase 2 Canvas, Workflow Review, and Execution Detail", () => {
 
     fireEvent.click(screen.getByTestId("close-inspector-btn"));
     expect(screen.queryByTestId("node-inspector-panel")).not.toBeInTheDocument();
+
+    // Accessible list alternative
+    fireEvent.click(screen.getByTestId("canvas-mode-list"));
+    expect(screen.getByTestId("canvas-list-view")).toBeInTheDocument();
   });
 
-  it("supports collapsed-by-default steps, approval, and top confirmation-gated execution bar", async () => {
+  it("omits standby nodes in execution pipeline", () => {
+    expect(EXECUTION_PIPELINE_NODES.some((n) => n.id === "recovery_standby")).toBe(false);
+    expect(EXECUTION_PIPELINE_NODES.some((n) => n.id === "reporter_standby")).toBe(false);
+  });
+
+  it("renders Review-first workflow details, single Approve CTA, and transitions to Run configuration", async () => {
     const approvedWf: WorkflowRecord = {
       ...SAMPLE_WORKFLOW,
       status: "approved",
@@ -257,12 +294,18 @@ describe("Phase 2 Canvas, Workflow Review, and Execution Detail", () => {
     await waitFor(() => {
       expect(screen.getByText("Product Search Workflow")).toBeInTheDocument();
     });
-    expect(screen.getByTestId("approve-workflow-btn")).toBeInTheDocument();
-    expect(screen.getByTestId("agent-execution-canvas")).toBeInTheDocument();
-    expect(screen.queryByText("Open Catalog")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId("toggle-steps-section"));
+    expect(screen.getByTestId("studio-stage-indicator")).toBeInTheDocument();
+    // Inputs and browser actions are immediately visible without opening collapsed accordions
+    expect(screen.getByText("Product Query")).toBeInTheDocument();
     expect(screen.getByText("Open Catalog")).toBeInTheDocument();
+    expect(screen.getByText("Enter Query")).toBeInTheDocument();
+    // Proposed additions are itemized clearly
+    expect(screen.getByTestId("proposed-additions-section")).toHaveTextContent(
+      "Collect Product Details"
+    );
+    // Consolidated single approval button
+    expect(screen.getAllByTestId("approve-workflow-btn")).toHaveLength(1);
 
     fireEvent.click(screen.getByTestId("approve-workflow-btn"));
     await waitFor(() => {
@@ -270,11 +313,37 @@ describe("Phase 2 Canvas, Workflow Review, and Execution Detail", () => {
       expect(screen.getByTestId("run-workflow-btn")).toBeDisabled();
     });
 
+    expect(screen.getByText("Watch browser")).toBeInTheDocument();
+    expect(screen.getByText("Run in background")).toBeInTheDocument();
+
     fireEvent.click(screen.getByTestId("confirm-execution-checkbox"));
     expect(screen.getByTestId("run-workflow-btn")).not.toBeDisabled();
   });
 
-  it("renders ExecutionDetailView summary, outputs, and canvas", async () => {
+  it("computes consistent left-to-right positions and directional edge anchors", () => {
+    const positions = computeDirectedPositions(GENERATION_PIPELINE_NODES);
+    // Row 1 strictly L->R, Row 2 strictly L->R
+    expect(positions.recording_input.x).toBeLessThan(positions.interpreter_agent.x);
+    expect(positions.schema_validation.x).toBeLessThan(positions.user_approval.x);
+
+    expect(pickDirectedEdgeSpec({ x: 0, y: 84 }, { x: 284, y: 84 })).toEqual({
+      sourceHandle: "src-right",
+      targetHandle: "tgt-left",
+      edgeType: "default",
+    });
+    expect(pickDirectedEdgeSpec({ x: 852, y: 36 }, { x: 142, y: 212 })).toEqual({
+      sourceHandle: "src-bottom",
+      targetHandle: "tgt-top",
+      edgeType: "smoothstep",
+    });
+
+    expect(pickShortestHandles({ x: 0, y: 0 }, { x: 290, y: 0 })).toEqual({
+      sourceHandle: "src-right",
+      targetHandle: "tgt-left",
+    });
+  });
+
+  it("preserves ExecutionDetailView summary, outputs, and renders Studio canvas", async () => {
     vi.spyOn(executionsService, "getById").mockResolvedValue(SAMPLE_EXECUTION);
     vi.spyOn(runEventsClient, "getHistory").mockResolvedValue([]);
 
@@ -285,6 +354,7 @@ describe("Phase 2 Canvas, Workflow Review, and Execution Detail", () => {
         screen.getByText(/Workflow completed 2\/2 steps in 1420 ms/i)
       ).toBeInTheDocument();
     });
+    expect(screen.getByTestId("studio-stage-indicator")).toBeInTheDocument();
     expect(screen.getByTestId("agent-execution-canvas")).toBeInTheDocument();
   });
 });

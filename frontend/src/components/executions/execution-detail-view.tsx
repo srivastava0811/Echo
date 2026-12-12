@@ -8,12 +8,14 @@ import {
   ChevronDown,
   ChevronRight,
   Globe,
+  RotateCcw,
   Square,
   XCircle,
 } from "lucide-react";
 import { AgentExecutionCanvas } from "@/components/canvas/agent-execution-canvas";
 import { JsonPreview } from "@/components/recordings/json-preview";
 import { ErrorState } from "@/components/shared/error-state";
+import { StudioStageIndicator } from "@/components/studio/studio-stage-indicator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -95,9 +97,10 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
   }
 
   const isRunning = execution.status === "running" || execution.status === "queued";
+  const isSucceeded = execution.status === "completed" || execution.status === "succeeded";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
         <Link
           href="/executions"
@@ -108,6 +111,21 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
         </Link>
       </div>
 
+      <StudioStageIndicator
+        activeStage="run"
+        completedStages={
+          isSucceeded ? ["record", "build", "review", "run"] : ["record", "build", "review"]
+        }
+        workflowHref={`/workflows/${encodeURIComponent(execution.workflow_id)}`}
+        statusLabel={
+          isRunning
+            ? "Running in Chromium..."
+            : isSucceeded
+              ? "Execution completed"
+              : `Status: ${execution.status}`
+        }
+      />
+
       <header className="space-y-4 border-b border-border pb-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
@@ -117,7 +135,7 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
               </h1>
               <Badge
                 variant={
-                  execution.status === "completed" || execution.status === "succeeded"
+                  isSucceeded
                     ? "success"
                     : execution.status === "failed"
                       ? "destructive"
@@ -127,20 +145,23 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
                 {execution.status}
               </Badge>
             </div>
-            <p className="mt-1 font-mono text-[12px] text-ink-muted">
-              {execution.execution_id} · {execution.completed_step_count}/{execution.total_steps} steps ·{" "}
-              {formatDurationMs(execution.duration_ms)}
+            <p className="mt-1 text-[13px] text-ink-secondary">
+              {execution.execution_mode === "headed" ? "Watch browser" : "Run in background"} ·{" "}
+              <span className="tabular-nums">
+                {execution.completed_step_count}/{execution.total_steps} steps
+              </span>{" "}
+              · <span className="tabular-nums">{formatDurationMs(execution.duration_ms)}</span>
               <button
                 type="button"
                 onClick={() => setDetailsOpen((prev) => !prev)}
-                className="ml-3 inline-flex items-center gap-1 rounded-button px-1.5 py-0.5 font-sans text-[12px] text-ink-secondary hover:bg-hover hover:text-ink-primary"
+                className="ml-3 inline-flex items-center gap-1 rounded-button px-1.5 py-0.5 text-[12px] text-ink-muted hover:bg-hover hover:text-ink-primary"
               >
                 {detailsOpen ? (
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 ) : (
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>Run metadata</span>
+                <span>Technical metadata</span>
               </button>
             </p>
           </div>
@@ -151,10 +172,17 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
                 <Square className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Cancel Execution</span>
               </Button>
-            ) : null}
+            ) : (
+              <Button size="sm" asChild>
+                <Link href={`/workflows/${encodeURIComponent(execution.workflow_id)}`}>
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Run Again</span>
+                </Link>
+              </Button>
+            )}
             <Button variant="outline" size="sm" asChild>
               <Link href={`/workflows/${encodeURIComponent(execution.workflow_id)}`}>
-                Open Workflow
+                Review Automation
               </Link>
             </Button>
           </div>
@@ -163,15 +191,13 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
         {detailsOpen ? (
           <div className="grid divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface text-[12px] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-5">
             <div className="px-4 py-2.5">
+              <span className="block text-[11px] text-ink-muted">Execution ID</span>
+              <span className="font-mono text-ink-primary">{execution.execution_id}</span>
+            </div>
+            <div className="px-4 py-2.5">
               <span className="block text-[11px] text-ink-muted">Trigger / Mode</span>
               <span className="font-mono text-ink-primary">
                 {execution.trigger_type} · {execution.execution_mode}
-              </span>
-            </div>
-            <div className="px-4 py-2.5">
-              <span className="block text-[11px] text-ink-muted">Steps</span>
-              <span className="font-mono tabular-nums text-ink-primary">
-                {execution.completed_step_count}/{execution.total_steps}
               </span>
             </div>
             <div className="px-4 py-2.5">
@@ -225,9 +251,10 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
         <TabsContent value="canvas">
           <AgentExecutionCanvas
             title="Playwright Execution Pipeline"
+            pipelineMode="execution"
             nodeSpecs={EXECUTION_PIPELINE_NODES}
             events={events}
-            layoutSeed={`${execution.sources_checked.join(",")}:${execution.workflow_id}`}
+            defaultViewMode="simplified"
           />
         </TabsContent>
 

@@ -691,7 +691,7 @@ export class RecordingOverlay {
     if (submitBtn) submitBtn.innerHTML = `${UI_ICONS.send}<span>Submit Recording</span>`;
 
     const consoleLink = shadow.getElementById("echo-modal-console-link");
-    if (consoleLink) consoleLink.innerHTML = `<span>Inspect in Echo Console</span>${UI_ICONS.externalLink}`;
+    if (consoleLink) consoleLink.innerHTML = `<span>Create Workflow in Echo</span>${UI_ICONS.externalLink}`;
 
     // Wire toolbar controls
     shadow.getElementById("echo-overlay-toggle-btn")?.addEventListener("click", (e) => {

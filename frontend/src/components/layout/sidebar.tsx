@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  BarChart3,
   FileVideo2,
   GitBranch,
   LayoutDashboard,
@@ -32,13 +31,6 @@ const WORKSPACE_ITEMS: NavItem[] = [
   { label: "Recordings", href: "/recordings", icon: FileVideo2 },
   { label: "Workflows", href: "/workflows", icon: GitBranch },
   { label: "Executions", href: "/executions", icon: Activity },
-  {
-    label: "Analytics",
-    href: "#analytics",
-    icon: BarChart3,
-    disabled: true,
-    phaseBadge: "Phase 3",
-  },
 ];
 
 const SYSTEM_ITEMS: NavItem[] = [
@@ -223,9 +215,9 @@ export function Sidebar() {
           </Tooltip>
         ) : (
           <div className="px-2 py-1 text-[11px] text-ink-muted">
-            <span className="font-medium text-ink-secondary">Phase 1.5</span>
+            <span className="font-medium text-ink-secondary">Echo Studio</span>
             <span className="mx-1.5">·</span>
-            <span>Local Recording</span>
+            <span>Local Workspace</span>
           </div>
         )}
       </div>

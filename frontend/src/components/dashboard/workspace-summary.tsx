@@ -30,10 +30,6 @@ export function WorkspaceSummary({
   const completedExecs = executions.filter(
     (e) => e.status === "completed" || e.status === "succeeded"
   ).length;
-  const successRate =
-    executions.length > 0
-      ? Math.round((completedExecs / executions.length) * 100)
-      : null;
   const isConnected = health?.status === "ok";
 
   return (
@@ -42,39 +38,39 @@ export function WorkspaceSummary({
       className="grid divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4"
     >
       <div className="px-5 py-4">
-        <p className="text-[12px] font-medium text-ink-secondary">Recordings</p>
-        <div className="mt-1.5 font-mono text-[22px] font-semibold leading-7 tabular-nums text-ink-primary">
+        <p className="text-[12px] font-medium text-ink-secondary">Demonstrations</p>
+        <div className="mt-1.5 text-[22px] font-semibold leading-7 tabular-nums text-ink-primary">
           {recordingsLoading ? <Skeleton className="h-7 w-12" /> : total}
         </div>
         <p className="mt-1 text-[12px] text-ink-muted">
-          {totalEvents} sanitized event{totalEvents === 1 ? "" : "s"}
+          {totalEvents} recorded action{totalEvents === 1 ? "" : "s"}
         </p>
       </div>
 
       <div className="px-5 py-4">
-        <p className="text-[12px] font-medium text-ink-secondary">Workflows</p>
-        <div className="mt-1.5 font-mono text-[22px] font-semibold leading-7 tabular-nums text-ink-primary">
+        <p className="text-[12px] font-medium text-ink-secondary">Automations</p>
+        <div className="mt-1.5 text-[22px] font-semibold leading-7 tabular-nums text-ink-primary">
           {workflowsLoading ? <Skeleton className="h-7 w-12" /> : workflows.length}
         </div>
         <p className="mt-1 text-[12px] text-ink-muted">
-          {approvedCount} approved for execution
+          {approvedCount} ready to run
         </p>
       </div>
 
       <div className="px-5 py-4">
         <p className="text-[12px] font-medium text-ink-secondary">Executions</p>
-        <div className="mt-1.5 font-mono text-[22px] font-semibold leading-7 tabular-nums text-ink-primary">
+        <div className="mt-1.5 text-[22px] font-semibold leading-7 tabular-nums text-ink-primary">
           {executionsLoading ? <Skeleton className="h-7 w-12" /> : executions.length}
         </div>
         <p className="mt-1 text-[12px] tabular-nums text-ink-muted">
-          {successRate !== null
-            ? `${completedExecs}/${executions.length} passed (${successRate}%)`
+          {executions.length > 0
+            ? `${completedExecs} of ${executions.length} completed`
             : "No runs executed yet"}
         </p>
       </div>
 
       <div className="px-5 py-4">
-        <p className="text-[12px] font-medium text-ink-secondary">Backend &amp; AI</p>
+        <p className="text-[12px] font-medium text-ink-secondary">Studio Runtime</p>
         <div className="mt-1.5 flex items-center gap-2 text-[14px] font-semibold leading-7">
           {healthLoading ? (
             <Skeleton className="h-6 w-28" />
@@ -84,10 +80,10 @@ export function WorkspaceSummary({
             <span className="text-status-error">Offline</span>
           )}
         </div>
-        <p className="mt-1 truncate font-mono text-[12px] text-ink-muted">
+        <p className="mt-1 truncate text-[12px] text-ink-muted">
           {health
-            ? `${health.ai_configured ? health.ai_model || "gemini" : "ai key unset"} · ${health.playwright_browser || "chromium"}`
-            : "http://127.0.0.1:8000"}
+            ? `${health.ai_configured ? "AI & Browser ready" : "AI key required"}`
+            : "Local backend offline"}
         </p>
       </div>
     </section>

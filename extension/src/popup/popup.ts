@@ -213,7 +213,7 @@ function render(): void {
       link.href = `${DEFAULT_FRONTEND_URL}/recordings/${encodeURIComponent(state.submittedRecordingId)}`;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.textContent = "Inspect in Echo Console";
+      link.textContent = "Create Workflow in Echo";
       submittedBanner.appendChild(text);
       submittedBanner.appendChild(link);
       submittedBanner.classList.remove("hidden");
