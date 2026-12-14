@@ -16,6 +16,10 @@ from app.database.execution_repository import (
     SQLiteRunEventRepository,
     SQLiteSnapshotRepository,
 )
+from app.database.phase3_repository import (
+    SQLiteRecoveryRepository,
+    SQLiteReportRepository,
+)
 from app.database.sqlite_repository import SQLiteRecordingRepository
 from app.database.workflow_repository import SQLiteWorkflowRepository
 from app.engine.browser_manager import BrowserManager
@@ -43,6 +47,8 @@ def create_app(
     execution_repo = SQLiteExecutionRepository(db_path)
     snapshot_repo = SQLiteSnapshotRepository(db_path)
     run_event_repo = SQLiteRunEventRepository(db_path)
+    recovery_repo = SQLiteRecoveryRepository(db_path)
+    report_repo = SQLiteReportRepository(db_path)
 
     event_manager = RunEventManager(run_event_repo)
     run_control = RunControlRegistry()
@@ -57,6 +63,8 @@ def create_app(
         generation_repo=generation_repo,
         execution_repo=execution_repo,
         snapshot_repo=snapshot_repo,
+        recovery_repo=recovery_repo,
+        report_repo=report_repo,
         event_manager=event_manager,
         run_control=run_control,
         browser_manager=browser_manager,
@@ -71,6 +79,8 @@ def create_app(
         execution_repo.initialize()
         snapshot_repo.initialize()
         run_event_repo.initialize()
+        recovery_repo.initialize()
+        report_repo.initialize()
         logger.info(
             "Echo backend initialized",
             extra={
@@ -100,6 +110,8 @@ def create_app(
     app.state.execution_repo = execution_repo
     app.state.snapshot_repo = snapshot_repo
     app.state.run_event_repo = run_event_repo
+    app.state.recovery_repo = recovery_repo
+    app.state.report_repo = report_repo
     app.state.event_manager = event_manager
     app.state.run_control = run_control
     app.state.browser_manager = browser_manager

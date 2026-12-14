@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from playwright.async_api import Page
+from playwright.async_api import Locator, Page
 
 from app.schemas.action import ActionParameters
 from app.schemas.execution import ExtractedOutput
@@ -28,6 +28,8 @@ class ActionExecutionContext:
     runtime_variables: dict[str, Any] = field(default_factory=dict)
     extracted_outputs: dict[str, ExtractedOutput] = field(default_factory=dict)
     baseline_page_text: str | None = None
+    override_locator: Locator | None = None
+    override_selector_desc: str | None = None
 
 
 @dataclass

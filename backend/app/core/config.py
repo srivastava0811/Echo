@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     # Phase 2 AI Provider settings
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash"
+    gemini_fallback_models: Annotated[list[str], NoDecode] = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+    ]
     ai_request_timeout_seconds: int = 30
     ai_max_retries: int = 2
     ai_max_output_tokens: int = 4096
@@ -67,6 +71,7 @@ class Settings(BaseSettings):
         "allowed_demo_origins",
         "allowed_execution_origins",
         "authorized_extension_ids",
+        "gemini_fallback_models",
         mode="before",
     )
     @classmethod

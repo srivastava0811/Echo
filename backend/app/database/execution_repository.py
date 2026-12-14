@@ -523,6 +523,14 @@ class SQLiteSnapshotRepository(_SQLiteMixin):
                 ).fetchone()
         return self.get_by_id(row["id"]) if row is not None else None
 
+    def get_by_execution_id(self, execution_id: str) -> ResultSnapshot | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT id FROM snapshots WHERE execution_id = ? LIMIT 1;",
+                (execution_id,),
+            ).fetchone()
+        return self.get_by_id(row["id"]) if row is not None else None
+
 
 class SQLiteRunEventRepository(_SQLiteMixin):
     """Persists ordered execution & generation events per run_id for SSE replay."""

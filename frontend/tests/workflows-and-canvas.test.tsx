@@ -343,8 +343,42 @@ describe("Phase 2.5 Obsidian Studio Canvas, Review, and Execution", () => {
     });
   });
 
-  it("preserves ExecutionDetailView summary, outputs, and renders Studio canvas", async () => {
+  it("preserves ExecutionDetailView summary, outputs, and renders Studio Results + Agent Activity canvas", async () => {
     vi.spyOn(executionsService, "getById").mockResolvedValue(SAMPLE_EXECUTION);
+    vi.spyOn(executionsService, "getRecoveryAttempts").mockResolvedValue([]);
+    vi.spyOn(executionsService, "getPendingRecovery").mockResolvedValue(null);
+    vi.spyOn(executionsService, "getComparison").mockResolvedValue({
+      compatible: false,
+      reason: "First execution baseline saved.",
+      current_execution_id: "exec_test_01",
+      added: [],
+      removed: [],
+      modified: [],
+      unchanged_count: 0,
+      summary_text: "First completed run — saved as baseline.",
+    });
+    vi.spyOn(executionsService, "getReport").mockResolvedValue({
+      id: "rpt_test_01",
+      execution_id: "exec_test_01",
+      workflow_id: "wf_test_01",
+      workflow_version: 2,
+      schema_version: "1.0.0",
+      status: "completed",
+      generation_mode: "deterministic",
+      title: "Product Search Workflow — Execution Report",
+      executive_summary: "Workflow completed 2/2 steps in 1420 ms (products: 1).",
+      execution_status: "completed",
+      key_findings: [],
+      accomplishments: ["Completed Open Catalog"],
+      detected_changes: [],
+      warnings: [],
+      incomplete_work: [],
+      source_references: ["http://localhost:8080/"],
+      recommended_next_steps: [],
+      estimated_cost_usd: 0,
+      duration_ms: 25,
+      generated_at: "2026-12-10T10:05:02Z",
+    });
     vi.spyOn(runEventsClient, "getHistory").mockResolvedValue([]);
 
     render(<ExecutionDetailView executionId="exec_test_01" />);
@@ -355,6 +389,11 @@ describe("Phase 2.5 Obsidian Studio Canvas, Review, and Execution", () => {
       ).toBeInTheDocument();
     });
     expect(screen.getByTestId("studio-stage-indicator")).toBeInTheDocument();
-    expect(screen.getByTestId("agent-execution-canvas")).toBeInTheDocument();
+    expect(screen.getByTestId("result-card-products")).toBeInTheDocument();
+
+    const canvasTab = screen.getByRole("tab", { name: /Agent Activity/i });
+    fireEvent.mouseDown(canvasTab, { button: 0, ctrlKey: false });
+    fireEvent.click(canvasTab);
+    expect(await screen.findByTestId("agent-execution-canvas")).toBeInTheDocument();
   });
 });

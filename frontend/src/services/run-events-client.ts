@@ -82,6 +82,20 @@ export const runEventsClient = {
       "output.generated",
       "snapshot.created",
       "summary.generated",
+      "recovery.started",
+      "recovery.classified",
+      "recovery.tier_attempted",
+      "recovery.candidates_found",
+      "recovery.proposal_generated",
+      "recovery.approval_requested",
+      "recovery.approval_received",
+      "recovery.rejected",
+      "recovery.succeeded",
+      "recovery.failed",
+      "comparison.completed",
+      "report.started",
+      "report.completed",
+      "report.failed",
     ];
 
     for (const evtName of eventNames) {

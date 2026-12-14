@@ -9,6 +9,16 @@ from app.schemas.execution import (
     ExecutionSummaryReport,
     ExtractedOutput,
 )
+from app.schemas.recovery import (
+    PendingRecoveryApproval,
+    RecoveryAttemptRecord,
+    RecoveryDecisionRequest,
+)
+from app.schemas.report import (
+    ExecutionReport,
+    ReportGenerateRequest,
+    SnapshotComparisonResult,
+)
 
 router = APIRouter(prefix="/executions", tags=["executions"])
 
@@ -74,3 +84,74 @@ def get_execution_summary(
             status_code=409,
         )
     return record.summary
+
+
+@router.get("/{execution_id}/recovery", response_model=list[RecoveryAttemptRecord])
+def get_execution_recovery_attempts(
+    execution_id: str, request: Request
+) -> list[RecoveryAttemptRecord]:
+    """Retrieve persisted three-tier recovery attempt records for an execution."""
+    record = request.app.state.execution_repo.get_by_id(execution_id)
+    if record is None:
+        raise AppError(
+            code="EXECUTION_NOT_FOUND",
+            message=f"Execution '{execution_id}' was not found.",
+            status_code=404,
+        )
+    return request.app.state.recovery_repo.list_attempts_by_execution(execution_id)
+
+
+@router.get("/{execution_id}/recovery/pending", response_model=PendingRecoveryApproval | None)
+def get_pending_recovery_approval(
+    execution_id: str, request: Request
+) -> PendingRecoveryApproval | None:
+    """Retrieve any active human-in-the-loop recovery approval prompt for a paused run."""
+    return request.app.state.orchestrator.get_pending_recovery(execution_id)
+
+
+@router.post("/{execution_id}/recovery/decision", response_model=PendingRecoveryApproval)
+def submit_recovery_decision(
+    execution_id: str,
+    payload: RecoveryDecisionRequest,
+    request: Request,
+) -> PendingRecoveryApproval:
+    """Approve, reject, or cancel a pending human-in-the-loop recovery proposal."""
+    return request.app.state.orchestrator.submit_recovery_decision(execution_id, payload)
+
+
+@router.get("/{execution_id}/comparison", response_model=SnapshotComparisonResult)
+def get_execution_comparison(
+    execution_id: str, request: Request
+) -> SnapshotComparisonResult:
+    """Compute or retrieve the deterministic baseline snapshot comparison for an execution."""
+    record = request.app.state.execution_repo.get_by_id(execution_id)
+    if record is None:
+        raise AppError(
+            code="EXECUTION_NOT_FOUND",
+            message=f"Execution '{execution_id}' was not found.",
+            status_code=404,
+        )
+    return request.app.state.orchestrator.reporting_service.compare_execution_to_baseline(record)
+
+
+@router.get("/{execution_id}/report", response_model=ExecutionReport)
+async def get_execution_report(execution_id: str, request: Request) -> ExecutionReport:
+    """Retrieve persisted report for an execution, generating a deterministic one if absent."""
+    existing = request.app.state.report_repo.get_latest_by_execution(execution_id)
+    if existing is not None:
+        return existing
+    return await request.app.state.orchestrator.generate_report_for_execution(execution_id)
+
+
+@router.post("/{execution_id}/report", response_model=ExecutionReport)
+async def generate_execution_report(
+    execution_id: str,
+    payload: ReportGenerateRequest,
+    request: Request,
+) -> ExecutionReport:
+    """Explicitly generate or regenerate a structured report for a completed or failed execution."""
+    return await request.app.state.orchestrator.generate_report_for_execution(
+        execution_id,
+        mode=payload.mode,
+        regenerate=payload.regenerate,
+    )

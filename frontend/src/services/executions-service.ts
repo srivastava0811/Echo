@@ -1,5 +1,13 @@
 import { apiRequest } from "@/services/api-client";
 import type {
+  ExecutionReport,
+  PendingRecoveryApproval,
+  RecoveryAttemptRecord,
+  RecoveryDecisionRequest,
+  ReportGenerateRequest,
+  SnapshotComparisonResult,
+} from "@/types/phase3";
+import type {
   ExecutionListResponse,
   ExecutionRecord,
   ExecutionSummaryReport,
@@ -34,6 +42,57 @@ export const executionsService = {
   getSummary(executionId: string): Promise<ExecutionSummaryReport> {
     return apiRequest<ExecutionSummaryReport>(
       `/executions/${encodeURIComponent(executionId)}/summary`
+    );
+  },
+
+  getRecoveryAttempts(executionId: string): Promise<RecoveryAttemptRecord[]> {
+    return apiRequest<RecoveryAttemptRecord[]>(
+      `/executions/${encodeURIComponent(executionId)}/recovery`
+    );
+  },
+
+  getPendingRecovery(executionId: string): Promise<PendingRecoveryApproval | null> {
+    return apiRequest<PendingRecoveryApproval | null>(
+      `/executions/${encodeURIComponent(executionId)}/recovery/pending`
+    );
+  },
+
+  submitRecoveryDecision(
+    executionId: string,
+    payload: RecoveryDecisionRequest
+  ): Promise<PendingRecoveryApproval> {
+    return apiRequest<PendingRecoveryApproval>(
+      `/executions/${encodeURIComponent(executionId)}/recovery/decision`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  getComparison(executionId: string): Promise<SnapshotComparisonResult> {
+    return apiRequest<SnapshotComparisonResult>(
+      `/executions/${encodeURIComponent(executionId)}/comparison`
+    );
+  },
+
+  getReport(executionId: string): Promise<ExecutionReport> {
+    return apiRequest<ExecutionReport>(
+      `/executions/${encodeURIComponent(executionId)}/report`
+    );
+  },
+
+  generateReport(
+    executionId: string,
+    payload: ReportGenerateRequest
+  ): Promise<ExecutionReport> {
+    return apiRequest<ExecutionReport>(
+      `/executions/${encodeURIComponent(executionId)}/report`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+        timeoutMs: 30000,
+      }
     );
   },
 };

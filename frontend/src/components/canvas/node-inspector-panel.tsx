@@ -1,14 +1,24 @@
 "use client";
 
-import { Activity, Clock, Cpu, Shield, X } from "lucide-react";
+import { Activity, Clock, Cpu, Shield, Wrench, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { CanvasNodeStatus } from "@/components/canvas/pipeline-node";
 import type { ExecutionEvent, PipelineNodeDefinition } from "@/types/events";
 import { formatDurationMs, formatTimestamp } from "@/utils/format";
 
-function getCategoryLabel(kind: PipelineNodeDefinition["kind"]): string {
-  switch (kind) {
+function getCategoryLabel(spec: PipelineNodeDefinition): string {
+  if (
+    spec.id.startsWith("recovery") ||
+    spec.id.startsWith("tier") ||
+    spec.id.startsWith("stage_rec")
+  ) {
+    return spec.kind === "agent" ? "Recovery Agent" : "Recovery";
+  }
+  if (spec.id === "snapshot_comparison") {
+    return "Historical Diff";
+  }
+  switch (spec.kind) {
     case "agent":
       return "AI Agent";
     case "browser":
@@ -61,7 +71,7 @@ export function NodeInspectorPanel({
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-[11px] font-medium tracking-wide text-ink-muted">
-              {getCategoryLabel(nodeSpec.kind)}
+              {getCategoryLabel(nodeSpec)}
             </p>
             <h3 className="mt-0.5 text-[15px] font-semibold text-ink-primary">
               {nodeSpec.label}

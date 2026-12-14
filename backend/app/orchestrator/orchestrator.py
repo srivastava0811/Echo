@@ -24,6 +24,10 @@ from app.database.execution_repository import (
     SQLiteGenerationRepository,
     SQLiteSnapshotRepository,
 )
+from app.database.phase3_repository import (
+    SQLiteRecoveryRepository,
+    SQLiteReportRepository,
+)
 from app.database.workflow_repository import (
     SQLiteWorkflowRepository,
     compute_workflow_approval_hash,
@@ -31,6 +35,7 @@ from app.database.workflow_repository import (
 from app.engine.action_registry import ActionRegistry
 from app.engine.browser_manager import BrowserManager
 from app.engine.executor import WorkflowExecutor
+from app.engine.recovery.recovery_manager import RecoveryManager
 from app.engine.variable_resolver import VariableResolver
 from app.orchestrator.events import RunEventManager
 from app.orchestrator.state import RunControlRegistry
@@ -52,8 +57,11 @@ from app.schemas.execution import (
     OutcomeValidationStatus,
     TriggerType,
 )
+from app.schemas.recovery import PendingRecoveryApproval, RecoveryDecisionRequest
+from app.schemas.report import ExecutionReport, ReportMode
 from app.schemas.workflow import WorkflowRecord, WorkflowStatus
 from app.security.policy_validator import validate_workflow_security_policy
+from app.services.reporting_service import ReportingService
 from app.services.workflow_validation_service import validate_workflow_payload
 
 logger = get_logger("echo.orchestrator")
@@ -71,6 +79,8 @@ class EchoOrchestrator:
         generation_repo: SQLiteGenerationRepository,
         execution_repo: SQLiteExecutionRepository,
         snapshot_repo: SQLiteSnapshotRepository,
+        recovery_repo: SQLiteRecoveryRepository,
+        report_repo: SQLiteReportRepository,
         event_manager: RunEventManager,
         run_control: RunControlRegistry,
         browser_manager: BrowserManager,
@@ -82,16 +92,44 @@ class EchoOrchestrator:
         self.generation_repo = generation_repo
         self.execution_repo = execution_repo
         self.snapshot_repo = snapshot_repo
+        self.recovery_repo = recovery_repo
+        self.report_repo = report_repo
         self.event_manager = event_manager
         self.run_control = run_control
         self.browser_manager = browser_manager
         self.provider_override = provider_override
+        self.recovery_manager = RecoveryManager(
+            recovery_repo=recovery_repo,
+            event_manager=event_manager,
+            llm_resolver=self._try_resolve_llm_provider,
+            model_name=settings.gemini_model,
+        )
+        self.reporting_service = ReportingService(
+            snapshot_repo=snapshot_repo,
+            recovery_repo=recovery_repo,
+            report_repo=report_repo,
+            event_manager=event_manager,
+            llm_resolver=self._try_resolve_llm_provider,
+            model_name=settings.gemini_model,
+        )
         self.executor = WorkflowExecutor(
             browser_manager=browser_manager,
             action_registry=ActionRegistry(),
             event_manager=event_manager,
             run_control=run_control,
+            recovery_manager=self.recovery_manager,
         )
+
+    def _try_resolve_llm_provider(self) -> BaseLLMProvider | None:
+        if self.provider_override is not None:
+            return self.provider_override
+        if self.settings.gemini_api_key.strip():
+            return GeminiLLMProvider(
+                api_key=self.settings.gemini_api_key,
+                default_model=self.settings.gemini_model,
+                fallback_models=self.settings.gemini_fallback_models,
+            )
+        return None
 
     def _resolve_llm_provider(self) -> BaseLLMProvider:
         if self.provider_override is not None:
@@ -100,6 +138,7 @@ class EchoOrchestrator:
             return GeminiLLMProvider(
                 api_key=self.settings.gemini_api_key,
                 default_model=self.settings.gemini_model,
+                fallback_models=self.settings.gemini_fallback_models,
             )
         raise AppError(
             code="AI_PROVIDER_UNCONFIGURED",
@@ -608,10 +647,53 @@ class EchoOrchestrator:
         self.execution_repo.create(exec_record)
 
         task = asyncio.create_task(
-            self._run_execution_pipeline(exec_record, wf_record)
+            self._run_execution_pipeline(
+                exec_record,
+                wf_record,
+                self_healing_override=request.self_healing,
+            )
         )
         self.run_control.register_task(execution_id, task)
         return exec_record
+
+    def get_pending_recovery(self, execution_id: str) -> PendingRecoveryApproval | None:
+        return self.recovery_manager.get_pending_approval(execution_id)
+
+    def submit_recovery_decision(
+        self, execution_id: str, decision: RecoveryDecisionRequest
+    ) -> PendingRecoveryApproval:
+        updated = self.recovery_manager.submit_decision(execution_id, decision)
+        if updated is None:
+            raise AppError(
+                code="RECOVERY_APPROVAL_NOT_FOUND",
+                message=f"No pending recovery approval found for execution '{execution_id}'.",
+                status_code=404,
+            )
+        return updated
+
+    async def generate_report_for_execution(
+        self,
+        execution_id: str,
+        *,
+        mode: ReportMode = ReportMode.AUTO,
+        regenerate: bool = False,
+    ) -> ExecutionReport:
+        record = self.execution_repo.get_by_id(execution_id)
+        if record is None:
+            raise AppError(
+                code="EXECUTION_NOT_FOUND",
+                message=f"Execution '{execution_id}' was not found.",
+                status_code=404,
+            )
+        wf_record = self.workflow_repo.get_by_id(record.workflow_id)
+        objective = wf_record.description if wf_record else record.workflow_name
+        return await self.reporting_service.generate_execution_report(
+            record,
+            task_objective=objective,
+            mode=mode,
+            regenerate=regenerate,
+            emit_events=False,
+        )
 
     async def cancel_execution(self, execution_id: str) -> ExecutionRecord:
         record = self.execution_repo.get_by_id(execution_id)
@@ -651,6 +733,8 @@ class EchoOrchestrator:
         self,
         exec_record: ExecutionRecord,
         wf_record: WorkflowRecord,
+        *,
+        self_healing_override: bool | None = None,
     ) -> None:
         t0 = time.perf_counter()
         run_id = exec_record.run_id
@@ -686,8 +770,18 @@ class EchoOrchestrator:
             exec_record.status = ExecutionStatus.RUNNING
             self.execution_repo.update(exec_record)
 
+            effective_defn = wf_record.definition
+            if self_healing_override is not None:
+                effective_defn = wf_record.definition.model_copy(
+                    update={
+                        "settings": wf_record.definition.settings.model_copy(
+                            update={"self_healing": self_healing_override}
+                        )
+                    }
+                )
+
             outcome = await self.executor.execute_workflow(
-                wf_record.definition,
+                effective_defn,
                 execution_id=exec_record.execution_id,
                 run_id=run_id,
                 sanitized_inputs=exec_record.sanitized_inputs,
@@ -746,6 +840,29 @@ class EchoOrchestrator:
                 summary.summary_text,
                 metadata={"results_validated": summary.results_validated},
             )
+
+            # Historical snapshot comparison & Reporter Agent (tracked independently; never invalidates execution)
+            try:
+                report_mode = (
+                    ReportMode.AI
+                    if wf_record.definition.reporting.enabled
+                    else ReportMode.AUTO
+                )
+                await self.reporting_service.generate_execution_report(
+                    exec_record,
+                    task_objective=wf_record.description or wf_record.name,
+                    mode=report_mode,
+                    regenerate=False,
+                    emit_events=True,
+                )
+            except Exception as report_exc:
+                logger.warning(
+                    "Reporting stage encountered an error; browser execution state preserved",
+                    extra={
+                        "execution_id": exec_record.execution_id,
+                        "error": str(report_exc)[:300],
+                    },
+                )
 
             terminal_event = (
                 RunEventType.EXECUTION_COMPLETED

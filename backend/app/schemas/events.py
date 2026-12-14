@@ -42,6 +42,22 @@ class RunEventType(str, Enum):
     SNAPSHOT_CREATED = "snapshot.created"
     SUMMARY_GENERATED = "summary.generated"
 
+    RECOVERY_STARTED = "recovery.started"
+    RECOVERY_CLASSIFIED = "recovery.classified"
+    RECOVERY_TIER_ATTEMPTED = "recovery.tier_attempted"
+    RECOVERY_CANDIDATES_FOUND = "recovery.candidates_found"
+    RECOVERY_PROPOSAL_GENERATED = "recovery.proposal_generated"
+    RECOVERY_APPROVAL_REQUESTED = "recovery.approval_requested"
+    RECOVERY_APPROVAL_RECEIVED = "recovery.approval_received"
+    RECOVERY_REJECTED = "recovery.rejected"
+    RECOVERY_SUCCEEDED = "recovery.succeeded"
+    RECOVERY_FAILED = "recovery.failed"
+
+    COMPARISON_COMPLETED = "comparison.completed"
+    REPORT_STARTED = "report.started"
+    REPORT_COMPLETED = "report.completed"
+    REPORT_FAILED = "report.failed"
+
 
 class ExecutionEvent(BaseModel):
     """Single immutable event persisted and streamed for a generation or execution run."""

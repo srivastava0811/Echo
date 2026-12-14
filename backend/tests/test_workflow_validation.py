@@ -77,3 +77,65 @@ def test_rejects_external_domain_navigation(client: TestClient) -> None:
     body = resp.json()
     assert body["valid"] is False
     assert any("allowed_domains" in err for err in body["errors"])
+
+
+def test_assemble_trusted_workflow_normalizes_selectorless_element_outcome() -> None:
+    from app.agents.workflow_builder.schemas import WorkflowBuilderDraft
+    from app.agents.workflow_builder.tools import assemble_trusted_workflow
+    from app.recording.event_processor import process_recording_request
+    from app.schemas.action import (
+        ActionParameters,
+        ValidationCondition,
+        ValidationConditionType,
+        WorkflowActionType,
+    )
+    from app.schemas.recording import RecordingCreateRequest
+    from app.schemas.selector import ElementSelector, SelectorType
+    from app.schemas.workflow import WorkflowStep, WorkflowTarget
+    from tests.conftest import make_valid_recording_payload
+
+    req = RecordingCreateRequest.model_validate(make_valid_recording_payload("rec_norm_01"))
+    session = process_recording_request(
+        payload=req,
+        allowed_demo_origins=["http://localhost:8080"],
+        max_events=50,
+    )
+
+    draft = WorkflowBuilderDraft(
+        name="Normalize Outcomes",
+        description="Verify selectorless element outcomes become results_updated.",
+        steps=[
+            WorkflowStep(
+                id="step_001",
+                type=WorkflowActionType.CLICK,
+                name="Click View Details",
+                intent="Open details modal",
+                target=WorkflowTarget(
+                    role="button",
+                    accessible_name="View Details",
+                    selectors=[
+                        ElementSelector(type=SelectorType.TEXT, value="View Details")
+                    ],
+                ),
+                parameters=ActionParameters(button="left"),
+                expected_outcomes=[
+                    ValidationCondition(
+                        type=ValidationConditionType.ELEMENT_VISIBLE,
+                        expected="Product detail modal is open",
+                        target_selector=None,
+                        timeout_ms=5000,
+                    )
+                ],
+                source_event_ids=[],
+            )
+        ],
+    )
+
+    wf = assemble_trusted_workflow(
+        draft,
+        session,
+        allowed_execution_origins=["http://localhost:8080"],
+    )
+    assert wf.steps[0].expected_outcomes[0].type == ValidationConditionType.RESULTS_UPDATED
+    assert wf.steps[0].expected_outcomes[0].expected == "Product detail modal is open"
+    assert wf.steps[0].expected_outcomes[0].target_selector is None

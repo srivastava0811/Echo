@@ -21,16 +21,70 @@
   const modalStock = document.getElementById("modal-stock");
   const closeModalBtn = document.getElementById("close-modal-btn");
 
+  const urlParams = new URLSearchParams(window.location.search);
+  const activeVariant = urlParams.get("variant") || "";
+  const catalogV2 = urlParams.get("catalog_v2") === "true";
+
+  if (catalogV2) {
+    for (const item of products) {
+      if (typeof item.price === "number" && item.featuredRank <= 2) {
+        item.price = Math.max(19, item.price - 25);
+      }
+    }
+    products.push({
+      id: "prod-v2-dock",
+      name: "Echo Dock Pro",
+      category: "peripherals",
+      price: 149,
+      description: "Thunderbolt workstation hub with dual display support.",
+      inStock: true,
+      featuredRank: 99,
+    });
+  }
+
+  // Reproducible Phase 3 DOM drift variants for controlled recovery testing
+  const submitBtn = document.getElementById("search-submit-btn");
+  if (activeVariant === "v2_changed") {
+    if (searchInput) {
+      searchInput.id = "catalog-query-field";
+      searchInput.removeAttribute("data-testid");
+      searchInput.setAttribute("placeholder", "Find hardware or items...");
+      searchInput.setAttribute("aria-label", "Find catalog items");
+      const labelEl = document.querySelector('label[for="product-search"]');
+      if (labelEl) {
+        labelEl.setAttribute("for", "catalog-query-field");
+        labelEl.textContent = "Find catalog items";
+      }
+    }
+    if (submitBtn) {
+      submitBtn.id = "run-catalog-filter";
+      submitBtn.removeAttribute("data-testid");
+      submitBtn.textContent = "Find Items";
+    }
+  } else if (activeVariant === "v3_ambiguous") {
+    if (submitBtn) {
+      submitBtn.id = "primary-ambiguous-btn";
+      submitBtn.removeAttribute("data-testid");
+      const cloneBtn = submitBtn.cloneNode(true);
+      cloneBtn.id = "secondary-ambiguous-btn";
+      submitBtn.parentElement?.appendChild(cloneBtn);
+    }
+  } else if (activeVariant === "v4_missing") {
+    submitBtn?.remove();
+  }
+
   const state = {
-    query: "",
-    category: "all",
-    sort: "featured",
-    inStockOnly: false,
+    query: urlParams.get("q") || "",
+    category: urlParams.get("category") || "all",
+    sort: urlParams.get("sort") || "featured",
+    inStockOnly: urlParams.get("in_stock") === "true",
     layout: "grid",
   };
 
   function syncUrlQuery() {
     const params = new URLSearchParams();
+    if (activeVariant) params.set("variant", activeVariant);
+    if (catalogV2) params.set("catalog_v2", "true");
     if (state.query) params.set("q", state.query);
     if (state.category !== "all") params.set("category", state.category);
     if (state.sort !== "featured") params.set("sort", state.sort);

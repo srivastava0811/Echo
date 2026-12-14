@@ -23,7 +23,21 @@ export type RunEventType =
   | "step.failed"
   | "output.generated"
   | "snapshot.created"
-  | "summary.generated";
+  | "summary.generated"
+  | "recovery.started"
+  | "recovery.classified"
+  | "recovery.tier_attempted"
+  | "recovery.candidates_found"
+  | "recovery.proposal_generated"
+  | "recovery.approval_requested"
+  | "recovery.approval_received"
+  | "recovery.rejected"
+  | "recovery.succeeded"
+  | "recovery.failed"
+  | "comparison.completed"
+  | "report.started"
+  | "report.completed"
+  | "report.failed";
 
 export interface ExecutionEvent {
   id: string;
@@ -131,11 +145,6 @@ export const SIMPLIFIED_GENERATION_STAGES: SimplifiedStageDefinition[] = [
   },
 ];
 
-/*
- * Future Phase 3 branches (not rendered as standby nodes until operational):
- * - Recovery Agent will branch from `outcome_validation` / `step_runner` on failure.
- * - Reporter Agent will follow `output_extraction` / `snapshot_capture` after validation.
- */
 export const EXECUTION_PIPELINE_NODES: PipelineNodeDefinition[] = [
   { id: "trigger", label: "Run Trigger", role: "Start confirmed run", kind: "orchestrator", phase: "phase2" },
   { id: "input_validation", label: "Inputs Ready", role: "Apply workflow values", kind: "validation", phase: "phase2" },
@@ -145,7 +154,9 @@ export const EXECUTION_PIPELINE_NODES: PipelineNodeDefinition[] = [
   { id: "outcome_validation", label: "Verify Outcome", role: "Check page results", kind: "validation", phase: "phase2" },
   { id: "output_extraction", label: "Collect Outputs", role: "Capture structured data", kind: "artifact", phase: "phase2" },
   { id: "snapshot_capture", label: "Save Snapshot", role: "Record result snapshot", kind: "artifact", phase: "phase2" },
-  { id: "summary_report", label: "Run Summary", role: "Finalize execution", kind: "artifact", phase: "phase2" },
+  { id: "snapshot_comparison", label: "Historical Diff", role: "Compare with baseline", kind: "validation", phase: "phase2" },
+  { id: "reporter_agent", label: "Reporter Agent", role: "Synthesize findings", kind: "agent", phase: "phase2" },
+  { id: "summary_report", label: "Results Ready", role: "Finalize summary & report", kind: "artifact", phase: "phase2" },
 ];
 
 export const SIMPLIFIED_EXECUTION_STAGES: SimplifiedStageDefinition[] = [
@@ -165,16 +176,49 @@ export const SIMPLIFIED_EXECUTION_STAGES: SimplifiedStageDefinition[] = [
   },
   {
     id: "stage_verify",
-    label: "Verify",
-    role: "Confirm expected outcomes",
+    label: "Verify & Compare",
+    role: "Validate & diff baseline",
     kind: "validation",
-    nodeIds: ["outcome_validation"],
+    nodeIds: ["outcome_validation", "output_extraction", "snapshot_capture", "snapshot_comparison"],
   },
   {
-    id: "stage_complete",
-    label: "Complete",
-    role: "Save outputs & summary",
-    kind: "artifact",
-    nodeIds: ["output_extraction", "snapshot_capture", "summary_report"],
+    id: "stage_report",
+    label: "Report",
+    role: "Generate grounded findings",
+    kind: "agent",
+    nodeIds: ["reporter_agent", "summary_report"],
+  },
+];
+
+/* Conditional recovery branches rendered ONLY when recovery.* events occur during a run */
+export const RECOVERY_BRANCH_NODES: PipelineNodeDefinition[] = [
+  { id: "recovery_manager", label: "Failure Classified", role: "Determine safe recovery path", kind: "orchestrator" },
+  { id: "tier1_deterministic", label: "Deterministic Check", role: "Try alternative & saved locators", kind: "validation" },
+  { id: "tier2_semantic", label: "Semantic Matcher", role: "Score equivalent DOM elements", kind: "validation" },
+  { id: "recovery_agent", label: "Recovery Agent", role: "AI-assisted candidate selection", kind: "agent" },
+  { id: "recovery_human_approval", label: "Human Review", role: "Confirm replacement action", kind: "approval" },
+];
+
+export const SIMPLIFIED_RECOVERY_BRANCH_STAGES: SimplifiedStageDefinition[] = [
+  {
+    id: "stage_rec_detect",
+    label: "Detect Problem",
+    role: "Classify element failure",
+    kind: "orchestrator",
+    nodeIds: ["recovery_manager"],
+  },
+  {
+    id: "stage_rec_find",
+    label: "Find Replacement",
+    role: "Deterministic, semantic & AI",
+    kind: "agent",
+    nodeIds: ["tier1_deterministic", "tier2_semantic", "recovery_agent"],
+  },
+  {
+    id: "stage_rec_verify",
+    label: "Verify & Approve",
+    role: "Validate & continue safely",
+    kind: "approval",
+    nodeIds: ["recovery_human_approval"],
   },
 ];

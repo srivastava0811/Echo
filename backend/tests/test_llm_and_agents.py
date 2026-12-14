@@ -16,7 +16,7 @@ from app.agents.interpreter.schemas import (
 )
 from app.agents.interpreter.tools import build_interpreter_input_dict
 from app.agents.reporter.agent import ReporterAgent
-from app.agents.reporter.schemas import ReporterAgentInput
+from app.agents.reporter.schemas import ReporterInput, ReporterStructuredOutput
 from app.schemas.execution import ExecutionRecord, ExecutionStatus
 from app.agents.workflow_builder.agent import WorkflowBuilderAgent
 from app.agents.workflow_builder.schemas import WorkflowBuilderInput
@@ -174,27 +174,137 @@ async def test_agent_timeout_handling() -> None:
 
 
 @pytest.mark.anyio
-async def test_reporter_agent_raises_not_implemented_in_phase2() -> None:
-    from datetime import datetime, timezone
-
-    reporter = ReporterAgent(MockLLMProvider())
-    dummy_exec = ExecutionRecord(
-        execution_id="exec_1",
-        run_id="run_r",
-        workflow_id="wf_1",
-        workflow_name="Test",
-        workflow_version=1,
-        status=ExecutionStatus.COMPLETED,
-        started_at=datetime.now(timezone.utc),
+async def test_reporter_agent_generates_structured_output_in_phase3() -> None:
+    expected = ReporterStructuredOutput(
+        title="Test Execution Report",
+        executive_summary="Completed test workflow successfully.",
+        accomplishments=["Completed test action"],
+        source_references=["http://localhost:8080/"],
     )
-    with pytest.raises(NotImplementedError):
-        await reporter.run(
-            ReporterAgentInput(
-                workflow_id="wf_1",
-                workflow_name="Test",
-                task_objective="Test objective",
-                execution_record=dummy_exec,
-                validated_outputs=[],
-            ),
-            AgentContext(run_id="run_r", node_id="reporter_agent"),
+    reporter = ReporterAgent(MockLLMProvider(lambda _req: expected))
+    res = await reporter.run(
+        ReporterInput(
+            execution_id="exec_1",
+            workflow_id="wf_1",
+            workflow_name="Test",
+            workflow_version=1,
+            task_objective="Test objective",
+            execution_status="completed",
+            duration_ms=420,
+            validated_outputs=[],
+            source_references=["http://localhost:8080/"],
+        ),
+        AgentContext(run_id="run_r", node_id="reporter_agent"),
+    )
+    assert res.output.title == "Test Execution Report"
+    assert res.output.source_references == ["http://localhost:8080/"]
+
+
+@pytest.mark.anyio
+async def test_gemini_provider_falls_back_on_503_server_error(monkeypatch) -> None:
+    from google.genai import errors as genai_errors
+    from pydantic import BaseModel
+
+    from app.providers.llm import gemini_provider as gp
+
+    class _MiniOutput(BaseModel):
+        message: str
+
+    calls: list[tuple[str, object]] = []
+
+    class _FakeModels:
+        def generate_content(self, *, model: str, contents: str, config):
+            calls.append((model, getattr(config, "thinking_config", None)))
+            if model == "gemini-3.5-flash":
+                raise genai_errors.ServerError(503, {"error": {"message": "overloaded"}}, None)
+            return type(
+                "_Resp",
+                (),
+                {
+                    "text": '{"message": "ok from fallback"}',
+                    "usage_metadata": type(
+                        "_Usage", (), {"prompt_token_count": 10, "candidates_token_count": 5}
+                    )(),
+                },
+            )()
+
+    class _FakeClient:
+        models = _FakeModels()
+
+    monkeypatch.setattr(gp, "_build_genai_client", lambda _key: _FakeClient())
+
+    provider = gp.GeminiLLMProvider(
+        api_key="test-key-1234",
+        default_model="gemini-3.5-flash",
+        fallback_models=["gemini-3.5-flash-lite"],
+    )
+    res = await provider.generate_structured(
+        LLMRequest(
+            system_prompt="Return JSON.",
+            user_prompt="Hello",
+            output_schema=_MiniOutput,
+            max_retries=1,
+            timeout_seconds=5,
         )
+    )
+    assert res.parsed.message == "ok from fallback"
+    assert res.model == "gemini-3.5-flash-lite"
+    assert [m for m, _ in calls] == [
+        "gemini-3.5-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+    ]
+    assert calls[0][1] is not None
+    assert calls[2][1] is None
+
+
+@pytest.mark.anyio
+async def test_gemini_provider_advances_past_404_model(monkeypatch) -> None:
+    from google.genai import errors as genai_errors
+    from pydantic import BaseModel
+
+    from app.providers.llm import gemini_provider as gp
+
+    class _MiniOutput(BaseModel):
+        message: str
+
+    calls: list[str] = []
+
+    class _FakeModels:
+        def generate_content(self, *, model: str, contents: str, config):
+            calls.append(model)
+            if model in ("gemini-3.5-flash", "gemini-2.5-flash"):
+                raise genai_errors.ClientError(404, {"error": {"message": "not found"}}, None)
+            return type(
+                "_Resp",
+                (),
+                {
+                    "text": '{"message": "ok from 3.1 lite"}',
+                    "usage_metadata": type(
+                        "_Usage", (), {"prompt_token_count": 8, "candidates_token_count": 4}
+                    )(),
+                },
+            )()
+
+    class _FakeClient:
+        models = _FakeModels()
+
+    monkeypatch.setattr(gp, "_build_genai_client", lambda _key: _FakeClient())
+
+    provider = gp.GeminiLLMProvider(
+        api_key="test-key-1234",
+        default_model="gemini-3.5-flash",
+        fallback_models=["gemini-2.5-flash", "gemini-3.1-flash-lite"],
+    )
+    res = await provider.generate_structured(
+        LLMRequest(
+            system_prompt="Return JSON.",
+            user_prompt="Hello",
+            output_schema=_MiniOutput,
+            max_retries=1,
+            timeout_seconds=5,
+        )
+    )
+    assert res.parsed.message == "ok from 3.1 lite"
+    assert res.model == "gemini-3.1-flash-lite"
+    assert calls == ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.1-flash-lite"]

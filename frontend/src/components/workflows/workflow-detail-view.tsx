@@ -25,9 +25,12 @@ import {
   Square,
   TextCursorInput,
   Trash2,
+  X,
   XCircle,
 } from "lucide-react";
 import { AgentExecutionCanvas } from "@/components/canvas/agent-execution-canvas";
+import { RecoveryProgress } from "@/components/recovery/recovery-progress";
+import { RecoveryReviewDialog } from "@/components/recovery/recovery-review-dialog";
 import { JsonPreview } from "@/components/recordings/json-preview";
 import { ErrorState } from "@/components/shared/error-state";
 import { StudioStageIndicator } from "@/components/studio/studio-stage-indicator";
@@ -45,6 +48,7 @@ import {
   type ExecutionEvent,
 } from "@/types/events";
 import type { ExecutionMode, ExecutionRecord } from "@/types/execution";
+import type { PendingRecoveryApproval } from "@/types/phase3";
 import type {
   WorkflowActionType,
   WorkflowInputVariable,
@@ -120,11 +124,15 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
   // Execution state
   const [runInputs, setRunInputs] = useState<Record<string, string | number | boolean>>({});
   const [executionMode, setExecutionMode] = useState<ExecutionMode>("headed");
+  const [selfHealingEnabled, setSelfHealingEnabled] = useState(true);
   const [userConfirmed, setUserConfirmed] = useState(false);
   const [executing, setExecuting] = useState(false);
   const [execElapsedMs, setExecElapsedMs] = useState(0);
   const [activeExec, setActiveExec] = useState<ExecutionRecord | null>(null);
   const [execEvents, setExecEvents] = useState<ExecutionEvent[]>([]);
+  const [pendingRecovery, setPendingRecovery] = useState<PendingRecoveryApproval | null>(null);
+  const [submittingDecision, setSubmittingDecision] = useState(false);
+  const [dismissedCompleteExecId, setDismissedCompleteExecId] = useState<string | null>(null);
   const unsubRef = useRef<(() => void) | null>(null);
 
   const loadWorkflow = useCallback(async () => {
@@ -145,6 +153,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
       }
       setRunInputs(initialInputs);
       setExecutionMode(rec.definition.settings.execution_mode);
+      setSelfHealingEnabled(rec.definition.settings.self_healing ?? true);
       if (!tabInitializedRef.current) {
         tabInitializedRef.current = true;
         setActiveTab(rec.status === "approved" ? "run" : "review");
@@ -172,6 +181,27 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     }, 250);
     return () => window.clearInterval(interval);
   }, [executing]);
+
+  const showCompleteModal = Boolean(
+    !executing &&
+      activeExec &&
+      activeExec.status !== "failed" &&
+      activeExec.status !== "cancelled" &&
+      activeExec.status !== "running" &&
+      activeExec.status !== "queued" &&
+      activeExec.status !== "awaiting_approval" &&
+      dismissedCompleteExecId !== activeExec.execution_id
+  );
+
+  useEffect(() => {
+    if (!showCompleteModal || !activeExec) return;
+    const execId = activeExec.execution_id;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDismissedCompleteExecId(execId);
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [activeExec, showCompleteModal]);
 
   async function handleApprove() {
     if (!workflow) return;
@@ -399,9 +429,11 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
       const queued = await workflowsService.execute(workflow.id, {
         inputs: payloadInputs,
         execution_mode: executionMode,
+        self_healing: selfHealingEnabled,
         user_confirmed: userConfirmed,
       });
       setActiveExec(queued);
+      setPendingRecovery(null);
 
       unsubRef.current?.();
       unsubRef.current = runEventsClient.subscribe(
@@ -410,17 +442,36 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
           setExecEvents((prev) =>
             prev.some((e) => e.id === evt.id) ? prev : [...prev, evt]
           );
+          if (evt.event_type === "recovery.approval_requested") {
+            void executionsService
+              .getPendingRecovery(queued.execution_id)
+              .then(setPendingRecovery)
+              .catch(() => {});
+          } else if (
+            evt.event_type === "recovery.approval_received" ||
+            evt.event_type === "recovery.rejected" ||
+            evt.event_type === "recovery.succeeded" ||
+            evt.event_type === "recovery.failed"
+          ) {
+            setPendingRecovery(null);
+          }
         },
         () => {
-          void executionsService
-            .getById(queued.execution_id)
-            .then((finalRec) => {
+          setPendingRecovery(null);
+          void Promise.all([
+            executionsService.getById(queued.execution_id),
+            runEventsClient.getHistory(queued.run_id).catch(() => null),
+          ])
+            .then(([finalRec, fullHist]) => {
+              if (fullHist && fullHist.length > 0) {
+                setExecEvents(fullHist);
+              }
               setActiveExec(finalRec);
               setExecuting(false);
               notify({
                 title:
                   finalRec.status === "completed" || finalRec.status === "succeeded"
-                    ? "Automation completed"
+                    ? "Automation completed — Results ready"
                     : `Run finished: ${finalRec.status}`,
                 tone:
                   finalRec.status === "completed" || finalRec.status === "succeeded"
@@ -447,10 +498,38 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
     try {
       const cancelled = await executionsService.cancel(activeExec.execution_id);
       setActiveExec(cancelled);
+      setPendingRecovery(null);
       setExecuting(false);
       notify({ title: "Execution cancelled", tone: "info" });
     } catch {
       setExecuting(false);
+    }
+  }
+
+  async function handleRecoveryDecision(decision: "approve" | "reject" | "cancel") {
+    if (!activeExec) return;
+    setSubmittingDecision(true);
+    try {
+      await executionsService.submitRecoveryDecision(activeExec.execution_id, {
+        decision,
+      });
+      setPendingRecovery(null);
+      notify({
+        title:
+          decision === "approve"
+            ? "Recovery approved — resuming browser run"
+            : decision === "reject"
+              ? "Recovery rejected"
+              : "Execution cancelled",
+        tone: decision === "approve" ? "success" : "info",
+      });
+    } catch (err) {
+      notify({
+        title: err instanceof Error ? err.message : "Could not submit recovery decision",
+        tone: "error",
+      });
+    } finally {
+      setSubmittingDecision(false);
     }
   }
 
@@ -1059,15 +1138,27 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3.5">
-                <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-primary">
-                  <input
-                    type="checkbox"
-                    checked={userConfirmed}
-                    onChange={(e) => setUserConfirmed(e.target.checked)}
-                    data-testid="confirm-execution-checkbox"
-                  />
-                  <span>Confirm running this automation on the authorized site</span>
-                </label>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-primary">
+                    <input
+                      type="checkbox"
+                      checked={userConfirmed}
+                      onChange={(e) => setUserConfirmed(e.target.checked)}
+                      data-testid="confirm-execution-checkbox"
+                    />
+                    <span>Confirm running on the authorized site</span>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink-secondary">
+                    <input
+                      type="checkbox"
+                      checked={selfHealingEnabled}
+                      onChange={(e) => setSelfHealingEnabled(e.target.checked)}
+                      data-testid="self-healing-checkbox"
+                    />
+                    <span>Three-tier self-healing</span>
+                  </label>
+                </div>
 
                 <div className="flex items-center gap-2">
                   {executing && activeExec ? (
@@ -1117,6 +1208,14 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
             </div>
           ) : null}
 
+          <RecoveryProgress events={execEvents} />
+
+          <RecoveryReviewDialog
+            pending={pendingRecovery}
+            submitting={submittingDecision}
+            onDecision={(d) => void handleRecoveryDecision(d)}
+          />
+
           {activeExec?.status === "failed" ? (
             <section
               aria-label="Execution failure summary"
@@ -1164,14 +1263,20 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
           ) : null}
 
           {activeExec?.summary && activeExec.status !== "failed" ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface px-4 py-3 text-[13px]">
-              <div>
-                <span className="font-semibold text-ink-primary">Summary: </span>
-                <span className="text-ink-secondary">{activeExec.summary.summary_text}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-4 py-3.5 text-[13.5px]">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0 text-status-success"
+                  aria-hidden="true"
+                />
+                <span className="font-medium text-ink-primary">
+                  Completed {activeExec.completed_step_count} of {activeExec.total_steps} steps in{" "}
+                  <span className="tabular-nums">{formatDurationMs(activeExec.duration_ms)}</span>
+                </span>
               </div>
-              <Button variant="outline" size="sm" asChild>
+              <Button size="sm" asChild data-testid="view-results-report-btn">
                 <Link href={`/executions/${encodeURIComponent(activeExec.execution_id)}`}>
-                  <span>Inspect Full Execution</span>
+                  <span>View Report &amp; Results</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </Button>
@@ -1259,6 +1364,101 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
           <JsonPreview data={workflow} filename={`${workflow.id}.json`} />
         </TabsContent>
       </Tabs>
+
+      {showCompleteModal && activeExec ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="execution-complete-title"
+          data-testid="execution-complete-dialog"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-lg space-y-5 rounded-modal border border-strong bg-surface/95 p-6 shadow-2xl backdrop-blur-md">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-panel border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-status-success">
+                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2
+                    id="execution-complete-title"
+                    className="text-[20px] font-semibold tracking-[-0.01em] text-ink-primary"
+                  >
+                    Automation Complete
+                  </h2>
+                  <p className="text-[13px] text-ink-secondary">{activeExec.workflow_name}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close completion summary"
+                onClick={() => setDismissedCompleteExecId(activeExec.execution_id)}
+                className="rounded-button p-1.5 text-ink-muted hover:bg-hover hover:text-ink-primary"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-button border border-border bg-app">
+              <div className="px-4 py-3">
+                <span className="block text-[11px] font-medium uppercase tracking-wide text-ink-muted">
+                  Steps
+                </span>
+                <span className="mt-0.5 block text-[18px] font-semibold tabular-nums text-ink-primary">
+                  {activeExec.completed_step_count} / {activeExec.total_steps}
+                </span>
+              </div>
+              <div className="px-4 py-3">
+                <span className="block text-[11px] font-medium uppercase tracking-wide text-ink-muted">
+                  Duration
+                </span>
+                <span className="mt-0.5 block text-[18px] font-semibold tabular-nums text-ink-primary">
+                  {formatDurationMs(activeExec.duration_ms)}
+                </span>
+              </div>
+              <div className="px-4 py-3">
+                <span className="block text-[11px] font-medium uppercase tracking-wide text-ink-muted">
+                  Outputs
+                </span>
+                <span className="mt-0.5 block text-[18px] font-semibold tabular-nums text-ink-primary">
+                  {activeExec.extracted_outputs.length}
+                </span>
+              </div>
+            </div>
+
+            {Object.keys(activeExec.sanitized_inputs).length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <span className="font-medium text-ink-muted">Inputs:</span>
+                {Object.entries(activeExec.sanitized_inputs).map(([k, v]) => (
+                  <span
+                    key={k}
+                    className="rounded-button border border-border bg-app px-2.5 py-1 text-ink-primary"
+                  >
+                    <span className="text-ink-secondary">{k.replaceAll("_", " ")}: </span>
+                    <span className="font-medium">{String(v)}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-end">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => setDismissedCompleteExecId(activeExec.execution_id)}
+              >
+                Stay on Canvas
+              </Button>
+              <Button size="lg" asChild data-testid="modal-view-results-btn">
+                <Link href={`/executions/${encodeURIComponent(activeExec.execution_id)}`}>
+                  <span>View Report &amp; Results</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

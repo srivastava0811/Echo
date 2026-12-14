@@ -2,19 +2,23 @@
 
 Echo is an intelligent, agentic browser automation platform that learns workflows by observing users demonstrate tasks once and transforms those demonstrations into reusable, editable, executable, and self-healing automation workflows.
 
-> **Current Milestone:** **Phase 2 — Agentic Intelligence, Browser Execution & Autonomous Workflow Foundation**
+> **Current Milestone:** **Phase 3 — Intelligent Self-Healing, Agentic Reporting & Obsidian Studio Results Experience**
 >
-> Phase 2 adds the centralized Gemini LLM provider, `InterpreterAgent` and `WorkflowBuilderAgent`, deterministic orchestration with real-time SSE streaming, interactive React Flow Agent Execution Canvas visualization, approval-gated workflow lifecycle, deterministic Playwright Chromium execution with typed variable substitution and extraction provenance, comparable result snapshots, and Demo Scenario D (`announcements.html`). Phase 3 self-healing recovery, AI Reporter synthesis, recurring scheduling, and notifications are defined by contracts only and remain deferred.
+> Echo now includes a complete end-to-end vertical slice across browser recording, multi-agent workflow synthesis, Playwright execution, three-tier self-healing recovery, historical comparison, and grounded AI reporting:
+> - **Phase 1 & 1.5 (Foundation & Obsidian Precision)**: Modular monorepo, Chrome Manifest V3 extension with floating Shadow DOM controls, privacy sanitization, authoritative Pydantic v2 + shared JSON schemas, and Obsidian Precision dark/light design tokens.
+> - **Phase 2 & 2.5 (Agentic Intelligence, Execution & Obsidian Studio UX)**: Centralized Gemini LLM provider with automatic fallback models (`gemini-3.5-flash` -> `gemini-3.5-flash-lite` -> `gemini-3.1-flash-lite`), `InterpreterAgent` and `WorkflowBuilderAgent`, deterministic orchestrator with real-time SSE streaming, approval-gated workflows, Playwright Chromium execution with typed inputs and extraction provenance, **Teach -> Build -> Review -> Run -> Results** studio journey, and a left-to-right React Flow Agent Execution Canvas (`Simplified`, `Detailed Trace`, and `List` views).
+> - **Phase 3 (Self-Healing, Reporting & Results)**: Three-tier recovery (`RecoveryManager`: Tier 1 Deterministic alternative/verified locators, Tier 2 Semantic/Lexical candidate scoring, Tier 3 `RecoveryAgent` + human approval dialog), historical snapshot comparison (`snapshot_comparator.py`), grounded `ReporterAgent` with deterministic fallback summaries, adaptive Results & Report UI (`ReportView`, `ResultRenderer`, `ComparisonResultPanel`, at-a-glance highlights, and post-run completion modal), and a synthetic recovery benchmark (`benchmarks/run_recovery_benchmark.py`).
+> - **Deferred to Future Phases**: Recurring scheduling (`APScheduler`), outbound notification channels, and optional Supabase PostgreSQL/Auth migration.
 
 ---
 
 ## Technology Stack
 
 - **Frontend (`frontend/`)**: Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui primitives, React Flow (`@xyflow/react`), Framer Motion, Lucide Icons, Vitest, Testing Library.
-- **Backend (`backend/`)**: Python 3.11+, FastAPI, Pydantic v2, Uvicorn, Google GenAI SDK (`google-genai`, `gemini-3.5-flash`), Playwright (`chromium`), SQLite (`RecordingRepository`, `WorkflowRepository`, `ExecutionRepository`, `SnapshotRepository`), Pytest, HTTPX.
+- **Backend (`backend/`)**: Python 3.11+, FastAPI, Pydantic v2, Uvicorn, Google GenAI SDK (`google-genai`, `gemini-3.5-flash` with `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` fallbacks), Playwright (`chromium`), SQLite repositories (`RecordingRepository`, `WorkflowRepository`, `ExecutionRepository`, `SnapshotRepository`, `RecoveryRepository`, `ReportRepository`), Pytest, HTTPX.
 - **Browser Extension (`extension/`)**: Chrome Manifest V3, TypeScript, Vite, Chrome Extension APIs (`storage`, `activeTab`, `tabs`), Shadow DOM overlay, Vitest.
 - **Demo Website (`demo/websites/product-catalog/`)**: Zero-dependency HTML/CSS/JS + Node HTTP server with synthetic product catalog and Scenario D AI announcements datasets (`dataset_v1.json`, `dataset_v2.json`).
-- **Deferred to Phase 3+**: `RecoveryAgent`, `all-MiniLM-L6-v2` semantic recovery, `ReporterAgent`, APScheduler/automated change detection, notification delivery, Supabase PostgreSQL/Auth.
+- **Benchmarks (`benchmarks/`)**: Automated three-tier recovery evaluation (`run_recovery_benchmark.py`).
 
 ---
 
@@ -22,18 +26,18 @@ Echo is an intelligent, agentic browser automation platform that learns workflow
 
 ```text
 echo/
-├── frontend/                  # Next.js inspection UI (Overview, Recordings, Details, Settings)
-├── backend/                   # FastAPI API, Pydantic schemas, sanitization & SQLite repository
+├── frontend/                  # Next.js Obsidian Studio UI (Overview, Recordings, Workflows, Executions, Results & Reports)
+├── backend/                   # FastAPI API, Agents (Interpreter, WorkflowBuilder, Recovery, Reporter), 3-tier Recovery, Playwright engine & SQLite
 ├── extension/                 # Chrome MV3 extension (background worker, content script, overlay, popup)
 ├── shared/
 │   ├── schemas/               # Auto-generated JSON Schemas from backend Pydantic models
 │   └── examples/              # Authoritative example workflow & recording payloads
 ├── demo/websites/
-│   └── product-catalog/       # Controlled local demonstration website
-├── supabase/migrations/       # Planned Phase 2 PostgreSQL migration reference (inactive in Phase 1)
-├── benchmarks/                # Reserved for Phase 3+ self-healing benchmarks
+│   └── product-catalog/       # Controlled local demonstration website & announcements datasets
+├── supabase/migrations/       # Planned PostgreSQL migration reference
+├── benchmarks/                # Phase 2 & Phase 3 recovery benchmark scripts
 ├── docs/                      # Architecture, schema, recording, privacy, and roadmap docs
-└── scripts/                   # Schema generation script (generate_schemas.py)
+└── scripts/                   # Schema generation (generate_schemas.py) & E2E benchmarks
 ```
 
 ---
@@ -144,7 +148,7 @@ backend/.venv/bin/python scripts/generate_schemas.py
   ```
 - **Backend (Pytest):**
   ```powershell
-  cd backend; .\.venv\Scripts\pytest.exe tests -v
+  cd backend; .\.venv\Scripts\python.exe -m pytest -q
   ```
 - **Extension (Typecheck + Vitest):**
   ```powershell
@@ -157,6 +161,10 @@ backend/.venv/bin/python scripts/generate_schemas.py
 - **Real Gemini + Playwright E2E Benchmark:**
   ```powershell
   .\backend\.venv\Scripts\python.exe scripts\benchmark_phase2.py
+  ```
+- **Phase 3 Three-Tier Recovery Benchmark:**
+  ```powershell
+  .\backend\.venv\Scripts\python.exe benchmarks\run_recovery_benchmark.py
   ```
 
 ---

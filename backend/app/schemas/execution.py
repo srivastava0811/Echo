@@ -149,6 +149,7 @@ class ExecutionRequest(BaseModel):
 
     inputs: dict[str, str | int | float | bool] = Field(default_factory=dict)
     execution_mode: ExecutionMode | None = None
+    self_healing: bool | None = None
     user_confirmed: bool = False
     idempotency_key: str | None = Field(default=None, max_length=120)
 

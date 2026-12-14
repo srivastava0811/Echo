@@ -14,6 +14,7 @@ from app.engine.action_registry import ActionRegistry
 from app.engine.actions.base import ActionExecutionContext
 from app.engine.browser_manager import BrowserManager
 from app.engine.element_resolver import ElementResolutionError, build_recovery_request
+from app.engine.recovery.recovery_manager import RecoveryManager, RecoveryResolution
 from app.engine.result_validator import validate_step_outcomes
 from app.engine.variable_resolver import VariableResolver
 from app.recording.sanitizer import sanitize_url
@@ -79,11 +80,13 @@ class WorkflowExecutor:
         action_registry: ActionRegistry,
         event_manager: RunEventManager,
         run_control: RunControlRegistry,
+        recovery_manager: RecoveryManager | None = None,
     ) -> None:
         self.browser_manager = browser_manager
         self.action_registry = action_registry
         self.event_manager = event_manager
         self.run_control = run_control
+        self.recovery_manager = recovery_manager
 
     async def execute_workflow(
         self,
@@ -182,6 +185,8 @@ class WorkflowExecutor:
                 step_outcomes: list[StepValidationOutcome] = []
                 step_val_status = OutcomeValidationStatus.ACTION_COMPLETED
                 succeeded_attempt = 0
+                recovery_tier_used: int | None = None
+                active_recovery_res: RecoveryResolution | None = None
 
                 for attempt in range(1, max_attempts + 1):
                     if self.run_control.is_cancelled(execution_id):
@@ -283,6 +288,75 @@ class WorkflowExecutor:
                         if attempt < max_attempts:
                             await asyncio.sleep(0.35)
                             continue
+                        # Exhausted normal retries on original locator -> invoke Phase 3 RecoveryManager
+                        if (
+                            self.recovery_manager is not None
+                            and workflow.settings.self_healing
+                        ):
+                            rec_res = await self.recovery_manager.attempt_step_recovery(
+                                execution_id=execution_id,
+                                run_id=run_id,
+                                workflow=workflow,
+                                step=step,
+                                page=session.page,
+                                allowed_origins=set(effective_origins),
+                                failure_category=last_failure_cat,
+                                error_message=last_error,
+                                attempt_history=last_attempt_history,
+                            )
+                            if rec_res.cancelled_by_user:
+                                raise asyncio.CancelledError()
+                            if rec_res.recovered and rec_res.locator is not None:
+                                try:
+                                    rec_ctx = ActionExecutionContext(
+                                        execution_id=execution_id,
+                                        workflow=workflow,
+                                        step=step,
+                                        resolved_parameters=resolved_params,
+                                        permissions=workflow.permissions,
+                                        page=session.page,
+                                        timeout_ms=workflow.settings.timeout_ms,
+                                        allowed_origins=set(effective_origins),
+                                        runtime_variables=runtime_vars,
+                                        extracted_outputs=extracted_outputs,
+                                        baseline_page_text=baseline_page_text,
+                                        override_locator=rec_res.locator,
+                                        override_selector_desc=rec_res.selector_used,
+                                    )
+                                    handler = self.action_registry.get_handler(step.type)
+                                    handler_res = await handler(rec_ctx)
+                                    selector_used = handler_res.selector_used or rec_res.selector_used
+                                    baseline_page_text = rec_ctx.baseline_page_text
+
+                                    if step.expected_outcomes:
+                                        step_val_status, step_outcomes = await validate_step_outcomes(
+                                            session.page,
+                                            step.expected_outcomes,
+                                            extracted_outputs=extracted_outputs,
+                                            baseline_text=baseline_page_text,
+                                        )
+                                        if step_val_status == OutcomeValidationStatus.OUTCOME_UNCERTAIN:
+                                            succeeded_attempt = attempt
+                                            break
+                                        if step_val_status != OutcomeValidationStatus.OUTCOME_VALIDATED:
+                                            last_error = "Recovered action failed expected outcome validation."
+                                            break
+
+                                    succeeded_attempt = attempt
+                                    recovery_tier_used = rec_res.tier_used
+                                    active_recovery_res = rec_res
+                                    self.recovery_manager.persist_verified_repair(
+                                        workflow=workflow,
+                                        step=step,
+                                        resolution=rec_res,
+                                        validation_evidence=(
+                                            f"Step '{step.id}' completed and validated ({selector_used})"
+                                        ),
+                                    )
+                                except Exception as rec_exc:
+                                    last_error = f"Recovered execution failed: {str(rec_exc)[:300]}"
+                            else:
+                                last_error = rec_res.explanation or last_error
                     except AppError as ae:
                         last_error = ae.message
                         last_failure_cat = ae.code.lower()
@@ -408,6 +482,7 @@ class WorkflowExecutor:
                         completed_at=datetime.now(timezone.utc),
                         duration_ms=duration_ms,
                         attempts=succeeded_attempt,
+                        recovery_tier_used=recovery_tier_used,
                         selector_used=selector_used,
                     )
                 )
@@ -416,13 +491,21 @@ class WorkflowExecutor:
                     RunEventType.STEP_COMPLETED,
                     "step_runner",
                     "succeeded",
-                    f"Completed step {idx + 1}/{len(steps)}: {step.name}",
+                    (
+                        f"Completed step {idx + 1}/{len(steps)}: {step.name} (recovered via Tier {recovery_tier_used})"
+                        if recovery_tier_used
+                        else f"Completed step {idx + 1}/{len(steps)}: {step.name}"
+                    ),
                     duration_ms=duration_ms,
                     metadata={
                         "step_id": step.id,
                         "step_index": idx + 1,
                         "total_steps": len(steps),
                         "selector_used": selector_used,
+                        "recovery_tier_used": recovery_tier_used,
+                        "recovery_explanation": (
+                            active_recovery_res.explanation if active_recovery_res else None
+                        ),
                     },
                 )
 

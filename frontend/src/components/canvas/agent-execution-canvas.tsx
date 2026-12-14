@@ -39,8 +39,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  RECOVERY_BRANCH_NODES,
   SIMPLIFIED_EXECUTION_STAGES,
   SIMPLIFIED_GENERATION_STAGES,
+  SIMPLIFIED_RECOVERY_BRANCH_STAGES,
   type ExecutionEvent,
   type PipelineNodeDefinition,
 } from "@/types/events";
@@ -53,17 +55,40 @@ const NODE_TYPES = {
 const ARROW_MARKERS = [
   { id: "echo-arrow-success", color: "var(--status-success)" },
   { id: "echo-arrow-error", color: "var(--status-error)" },
+  { id: "echo-arrow-warning", color: "var(--status-warning)" },
   { id: "echo-arrow-accent", color: "var(--accent)" },
   { id: "echo-arrow-muted", color: "var(--text-muted)" },
 ] as const;
 
 export type CanvasViewMode = "simplified" | "detailed" | "list";
 
-function deriveNodeStatus(nodeEvents: ExecutionEvent[]): CanvasNodeStatus {
+const TERMINAL_EVENT_TYPES = new Set([
+  "generation.completed",
+  "generation.failed",
+  "generation.cancelled",
+  "execution.completed",
+  "execution.failed",
+  "execution.cancelled",
+]);
+
+function deriveNodeStatus(
+  nodeEvents: ExecutionEvent[],
+  isRunTerminal = false,
+  terminalOutcome: CanvasNodeStatus = "succeeded"
+): CanvasNodeStatus {
   if (nodeEvents.length === 0) return "pending";
   const latest = nodeEvents[nodeEvents.length - 1];
-  if (latest.event_type === "approval.required") return "waiting";
-  if (latest.status === "failed" || latest.event_type.endsWith(".failed")) return "failed";
+  if (latest.event_type === "approval.required" || latest.event_type === "recovery.approval_requested") {
+    return "waiting";
+  }
+  if (latest.status === "skipped") return "skipped";
+  if (
+    latest.status === "failed" ||
+    latest.event_type.endsWith(".failed") ||
+    latest.event_type === "recovery.rejected"
+  ) {
+    return "failed";
+  }
   if (latest.status === "cancelled" || latest.event_type.endsWith(".cancelled")) {
     return "cancelled";
   }
@@ -72,27 +97,47 @@ function deriveNodeStatus(nodeEvents: ExecutionEvent[]): CanvasNodeStatus {
     latest.status === "succeeded" ||
     latest.status === "approved" ||
     latest.event_type.endsWith(".completed") ||
+    latest.event_type === "recovery.succeeded" ||
+    latest.event_type === "recovery.approval_received" ||
     latest.event_type === "output.generated" ||
     latest.event_type === "snapshot.created" ||
     latest.event_type === "summary.generated"
   ) {
     return "succeeded";
   }
-  if (latest.status === "running" || latest.status === "started" || latest.status === "queued") {
-    return "running";
+  if (
+    latest.status === "running" ||
+    latest.status === "started" ||
+    latest.status === "queued" ||
+    latest.event_type === "recovery.started" ||
+    latest.event_type === "recovery.candidates_found"
+  ) {
+    return isRunTerminal ? terminalOutcome : "running";
   }
   return "pending";
 }
 
-function aggregateStageStatus(statuses: CanvasNodeStatus[]): CanvasNodeStatus {
+function aggregateStageStatus(
+  statuses: CanvasNodeStatus[],
+  isRunTerminal = false
+): CanvasNodeStatus {
   if (statuses.includes("failed")) return "failed";
   if (statuses.includes("cancelled")) return "cancelled";
-  if (statuses.includes("running")) return "running";
+  if (!isRunTerminal && statuses.includes("running")) return "running";
   if (statuses.includes("waiting")) return "waiting";
-  if (statuses.length > 0 && statuses.every((s) => s === "succeeded")) {
+  if (statuses.length > 0 && statuses.every((s) => s === "skipped")) {
+    return "skipped";
+  }
+  if (
+    statuses.length > 0 &&
+    statuses.every((s) => s === "succeeded" || s === "skipped") &&
+    statuses.includes("succeeded")
+  ) {
     return "succeeded";
   }
-  if (statuses.includes("succeeded")) return "running";
+  if (statuses.includes("succeeded")) {
+    return isRunTerminal ? "succeeded" : "running";
+  }
   return "pending";
 }
 
@@ -227,6 +272,20 @@ export function AgentExecutionCanvas({
     return grouped;
   }, [events]);
 
+  const terminalEvent = useMemo(
+    () =>
+      [...events]
+        .reverse()
+        .find((e) => TERMINAL_EVENT_TYPES.has(e.event_type)),
+    [events]
+  );
+  const isRunTerminal = Boolean(terminalEvent);
+  const terminalOutcome: CanvasNodeStatus = terminalEvent?.event_type.endsWith(".failed")
+    ? "failed"
+    : terminalEvent?.event_type.endsWith(".cancelled")
+      ? "cancelled"
+      : "succeeded";
+
   const displayedItems = useMemo(() => {
     if (viewMode === "simplified" && simplifiedSpecs) {
       return simplifiedSpecs.map((stage) => {
@@ -234,9 +293,9 @@ export function AgentExecutionCanvas({
           .flatMap((id) => eventsByRawNode[id] ?? [])
           .sort((a, b) => a.sequence_number - b.sequence_number);
         const childStatuses = stage.nodeIds.map((id) =>
-          deriveNodeStatus(eventsByRawNode[id] ?? [])
+          deriveNodeStatus(eventsByRawNode[id] ?? [], isRunTerminal, terminalOutcome)
         );
-        const status = aggregateStageStatus(childStatuses);
+        const status = aggregateStageStatus(childStatuses, isRunTerminal);
         const totalDuration = mergedEvents.reduce((sum, evt) => sum + (evt.duration_ms ?? 0), 0);
         return {
           spec: stage as PipelineNodeDefinition,
@@ -249,7 +308,7 @@ export function AgentExecutionCanvas({
 
     return nodeSpecs.map((spec) => {
       const nodeEvents = eventsByRawNode[spec.id] ?? [];
-      const status = deriveNodeStatus(nodeEvents);
+      const status = deriveNodeStatus(nodeEvents, isRunTerminal, terminalOutcome);
       const completedEvt = [...nodeEvents]
         .reverse()
         .find((e) => e.event_type.endsWith(".completed") || e.duration_ms != null);
@@ -260,13 +319,77 @@ export function AgentExecutionCanvas({
         durationMs: completedEvt?.duration_ms ?? null,
       };
     });
-  }, [eventsByRawNode, nodeSpecs, simplifiedSpecs, viewMode]);
+  }, [eventsByRawNode, isRunTerminal, nodeSpecs, simplifiedSpecs, terminalOutcome, viewMode]);
+
+  const recoveryBranchItems = useMemo(() => {
+    const hasRecovery =
+      inferredMode === "execution" &&
+      events.some(
+        (e) =>
+          e.event_type.startsWith("recovery.") ||
+          RECOVERY_BRANCH_NODES.some((r) => r.id === e.node_id)
+      );
+    if (!hasRecovery) return [];
+
+    if (viewMode === "simplified") {
+      return SIMPLIFIED_RECOVERY_BRANCH_STAGES.map((stage) => {
+        const mergedEvents = stage.nodeIds
+          .flatMap((id) => eventsByRawNode[id] ?? [])
+          .sort((a, b) => a.sequence_number - b.sequence_number);
+        const childStatuses = stage.nodeIds.map((id) =>
+          deriveNodeStatus(eventsByRawNode[id] ?? [], isRunTerminal, terminalOutcome)
+        );
+        const status = aggregateStageStatus(childStatuses, isRunTerminal);
+        const totalDuration = mergedEvents.reduce((sum, evt) => sum + (evt.duration_ms ?? 0), 0);
+        return {
+          spec: stage as PipelineNodeDefinition,
+          events: mergedEvents,
+          status,
+          durationMs: totalDuration > 0 ? totalDuration : null,
+        };
+      });
+    }
+
+    return RECOVERY_BRANCH_NODES.filter(
+      (spec) => spec.id === "recovery_manager" || (eventsByRawNode[spec.id]?.length ?? 0) > 0
+    ).map((spec) => {
+      const nodeEvents = eventsByRawNode[spec.id] ?? [];
+      const status = deriveNodeStatus(nodeEvents, isRunTerminal, terminalOutcome);
+      const completedEvt = [...nodeEvents]
+        .reverse()
+        .find((e) => e.event_type.endsWith(".completed") || e.duration_ms != null);
+      return {
+        spec,
+        events: nodeEvents,
+        status,
+        durationMs: completedEvt?.duration_ms ?? null,
+      };
+    });
+  }, [events, eventsByRawNode, inferredMode, isRunTerminal, terminalOutcome, viewMode]);
+
+  const allDisplayedItems = useMemo(
+    () => [...displayedItems, ...recoveryBranchItems],
+    [displayedItems, recoveryBranchItems]
+  );
 
   const { nodes, edges } = useMemo(() => {
     const specs = displayedItems.map((item) => item.spec);
     const positions = computeDirectedPositions(specs);
 
-    const flowNodes: Node<PipelineNodeData>[] = displayedItems.map((item) => ({
+    const maxMainY = Object.values(positions).reduce((m, p) => Math.max(m, p.y), 84);
+    const branchY = maxMainY + 176;
+    const anchorSourceId = viewMode === "simplified" ? "stage_execute" : "step_runner";
+    const anchorTargetId = viewMode === "simplified" ? "stage_verify" : "outcome_validation";
+    const startX = Math.max(0, (positions[anchorSourceId]?.x ?? 284) - 80);
+
+    recoveryBranchItems.forEach((item, idx) => {
+      positions[item.spec.id] = {
+        x: startX + idx * 276,
+        y: branchY,
+      };
+    });
+
+    const flowNodes: Node<PipelineNodeData>[] = allDisplayedItems.map((item) => ({
       id: item.spec.id,
       type: "pipelineNode",
       position: positions[item.spec.id] ?? { x: 0, y: 84 },
@@ -289,7 +412,8 @@ export function AgentExecutionCanvas({
         targetPos
       );
 
-      const isActive = source.status === "running" || target.status === "running";
+      const isActive =
+        !isRunTerminal && (source.status === "running" || target.status === "running");
       const isSucceeded = source.status === "succeeded";
       const isFailed = source.status === "failed";
 
@@ -324,12 +448,108 @@ export function AgentExecutionCanvas({
       });
     }
 
+    // Conditional Recovery Branch Edges (rendered only when recovery ran)
+    if (recoveryBranchItems.length > 0 && positions[anchorSourceId]) {
+      const firstRec = recoveryBranchItems[0];
+      const lastRec = recoveryBranchItems[recoveryBranchItems.length - 1];
+      const recResolved = recoveryBranchItems.some((r) => r.status === "succeeded");
+
+      flowEdges.push({
+        id: `e_recovery_entry_${firstRec.spec.id}`,
+        source: anchorSourceId,
+        target: firstRec.spec.id,
+        sourceHandle: "src-bottom",
+        targetHandle: "tgt-top",
+        type: "smoothstep",
+        label: "On failure",
+        labelStyle: {
+          fill: "var(--status-warning)",
+          fontSize: 10,
+          fontWeight: 600,
+        },
+        labelBgStyle: {
+          fill: "var(--bg-surface)",
+          stroke: "var(--status-warning-border)",
+          strokeWidth: 1,
+        },
+        labelBgPadding: [6, 3],
+        labelBgBorderRadius: 4,
+        style: {
+          stroke: "var(--status-warning)",
+          strokeDasharray: "5 3",
+          strokeWidth: 2,
+        },
+        markerEnd: "echo-arrow-warning",
+      });
+
+      for (let i = 0; i < recoveryBranchItems.length - 1; i += 1) {
+        const src = recoveryBranchItems[i];
+        const tgt = recoveryBranchItems[i + 1];
+        const isActive = !isRunTerminal && (src.status === "running" || tgt.status === "running");
+        const isDone = src.status === "succeeded";
+        const isErr = src.status === "failed";
+        const stroke = isErr
+          ? "var(--status-error)"
+          : isActive
+            ? "var(--accent)"
+            : isDone
+              ? "var(--status-success)"
+              : "var(--status-warning)";
+        flowEdges.push({
+          id: `e_rec_${src.spec.id}_${tgt.spec.id}`,
+          source: src.spec.id,
+          target: tgt.spec.id,
+          sourceHandle: "src-right",
+          targetHandle: "tgt-left",
+          type: "default",
+          animated: isActive,
+          style: { stroke, strokeWidth: 2 },
+          markerEnd: isErr
+            ? "echo-arrow-error"
+            : isActive
+              ? "echo-arrow-accent"
+              : isDone
+                ? "echo-arrow-success"
+                : "echo-arrow-warning",
+        });
+      }
+
+      if (recResolved && positions[anchorTargetId]) {
+        flowEdges.push({
+          id: `e_recovery_resume_${lastRec.spec.id}`,
+          source: lastRec.spec.id,
+          target: anchorTargetId,
+          sourceHandle: "src-top",
+          targetHandle: "tgt-bottom",
+          type: "smoothstep",
+          label: "Resume",
+          labelStyle: {
+            fill: "var(--status-success)",
+            fontSize: 10,
+            fontWeight: 600,
+          },
+          labelBgStyle: {
+            fill: "var(--bg-surface)",
+            stroke: "var(--status-success-border)",
+            strokeWidth: 1,
+          },
+          labelBgPadding: [6, 3],
+          labelBgBorderRadius: 4,
+          style: {
+            stroke: "var(--status-success)",
+            strokeWidth: 2,
+          },
+          markerEnd: "echo-arrow-success",
+        });
+      }
+    }
+
     return { nodes: flowNodes, edges: flowEdges };
-  }, [displayedItems, selectedNodeId]);
+  }, [allDisplayedItems, displayedItems, recoveryBranchItems, selectedNodeId, viewMode]);
 
   const selectedItem =
-    displayedItems.find((item) => item.spec.id === selectedNodeId) ??
-    displayedItems[0] ??
+    allDisplayedItems.find((item) => item.spec.id === selectedNodeId) ??
+    allDisplayedItems[0] ??
     null;
 
   return (
@@ -452,7 +672,7 @@ export function AgentExecutionCanvas({
             data-testid="canvas-list-view"
             className="divide-y divide-border overflow-y-auto bg-surface"
           >
-            {displayedItems.map((item, idx) => {
+            {allDisplayedItems.map((item, idx) => {
               const isSelected = selectedItem?.spec.id === item.spec.id;
               return (
                 <button
@@ -502,14 +722,16 @@ export function AgentExecutionCanvas({
             })}
           </div>
         ) : (
-          <div
+            <div
             className={cn(
               "relative w-full",
               fullscreen
                 ? "min-h-0 flex-1"
-                : viewMode === "simplified"
-                  ? "h-[300px] sm:h-[320px]"
-                  : "h-[400px] sm:h-[440px]"
+                : recoveryBranchItems.length > 0
+                  ? "h-[460px] sm:h-[500px]"
+                  : viewMode === "simplified"
+                    ? "h-[300px] sm:h-[320px]"
+                    : "h-[400px] sm:h-[440px]"
             )}
           >
             <svg className="pointer-events-none absolute h-0 w-0" aria-hidden="true">

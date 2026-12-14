@@ -85,6 +85,7 @@ export interface ExecutionSummaryReport {
 export interface ExecutionRequest {
   inputs: Record<string, string | number | boolean>;
   execution_mode?: ExecutionMode;
+  self_healing?: boolean;
   user_confirmed: boolean;
   idempotency_key?: string;
 }

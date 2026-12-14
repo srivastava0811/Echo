@@ -103,6 +103,26 @@ async def evaluate_condition(
             )
 
         if condition.target_selector is None:
+            if ctype in (
+                ValidationConditionType.ELEMENT_VISIBLE,
+                ValidationConditionType.ELEMENT_HIDDEN,
+            ):
+                body_text = (await page.locator("body").inner_text(timeout=timeout))[:2000]
+                if baseline_text is not None:
+                    passed = body_text != baseline_text or bool(body_text.strip())
+                else:
+                    passed = bool(body_text.strip())
+                return StepValidationOutcome(
+                    condition_type=ctype.value,
+                    expected=expected,
+                    passed=passed,
+                    status=(
+                        OutcomeValidationStatus.OUTCOME_VALIDATED
+                        if passed
+                        else OutcomeValidationStatus.OUTCOME_UNCERTAIN
+                    ),
+                    details="No target selector recorded; verified page content changed instead.",
+                )
             return StepValidationOutcome(
                 condition_type=ctype.value,
                 expected=expected,

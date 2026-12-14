@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type StudioStage = "record" | "build" | "review" | "run";
+export type StudioStage = "record" | "build" | "review" | "run" | "results";
 
 interface StageMeta {
   id: StudioStage;
@@ -17,7 +17,8 @@ const STAGES: StageMeta[] = [
   { id: "record", number: 1, label: "Record", caption: "Demonstrate task" },
   { id: "build", number: 2, label: "Build", caption: "AI synthesis" },
   { id: "review", number: 3, label: "Review", caption: "Verify & approve" },
-  { id: "run", number: 4, label: "Run", caption: "Execute & monitor" },
+  { id: "run", number: 4, label: "Run", caption: "Execute & recover" },
+  { id: "results", number: 5, label: "Results", caption: "Report & changes" },
 ];
 
 const STAGE_ORDER: Record<StudioStage, number> = {
@@ -25,6 +26,7 @@ const STAGE_ORDER: Record<StudioStage, number> = {
   build: 1,
   review: 2,
   run: 3,
+  results: 4,
 };
 
 export function StudioStageIndicator({
@@ -32,12 +34,14 @@ export function StudioStageIndicator({
   completedStages,
   recordingHref,
   workflowHref,
+  executionHref,
   statusLabel,
 }: {
   activeStage: StudioStage;
   completedStages?: StudioStage[];
   recordingHref?: string | null;
   workflowHref?: string | null;
+  executionHref?: string | null;
   statusLabel?: string | null;
 }) {
   const activeIdx = STAGE_ORDER[activeStage];
@@ -45,6 +49,7 @@ export function StudioStageIndicator({
   function resolveHref(stageId: StudioStage): string | null {
     if (stageId === "record" && recordingHref) return recordingHref;
     if ((stageId === "review" || stageId === "run") && workflowHref) return workflowHref;
+    if (stageId === "results" && executionHref) return executionHref;
     return null;
   }
 

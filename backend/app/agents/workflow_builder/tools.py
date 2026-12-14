@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from app.agents.workflow_builder.schemas import WorkflowBuilderDraft
+from app.schemas.action import ValidationCondition, ValidationConditionType
 from app.schemas.execution import ExecutionSettings
 from app.schemas.permissions import PermissionPolicy
 from app.schemas.recording import RecordingSession
@@ -21,6 +22,14 @@ from app.schemas.workflow import (
 )
 
 
+_SELECTOR_REQUIRED_CONDITIONS = {
+    ValidationConditionType.ELEMENT_VISIBLE,
+    ValidationConditionType.ELEMENT_HIDDEN,
+    ValidationConditionType.ELEMENT_TEXT_CONTAINS,
+    ValidationConditionType.ELEMENT_VALUE_EQUALS,
+}
+
+
 def assemble_trusted_workflow(
     draft: WorkflowBuilderDraft,
     session: RecordingSession,
@@ -32,11 +41,27 @@ def assemble_trusted_workflow(
     wf_id = workflow_id or f"wf_{uuid4().hex[:12]}"
     event_by_id = {evt.id: evt for evt in session.events}
 
-    # Ensure linear next_step pointers and enrich missing selectors from source events
+    # Ensure linear next_step pointers, enrich missing selectors, and downgrade selector-less element checks
     steps = list(draft.steps)
     for idx, step in enumerate(steps):
         next_id = steps[idx + 1].id if idx + 1 < len(steps) else None
         step.next_step = next_id
+
+        if step.expected_outcomes:
+            step.expected_outcomes = [
+                ValidationCondition(
+                    type=ValidationConditionType.RESULTS_UPDATED,
+                    expected=cond.expected,
+                    target_selector=None,
+                    timeout_ms=cond.timeout_ms,
+                )
+                if (
+                    cond.target_selector is None
+                    and cond.type in _SELECTOR_REQUIRED_CONDITIONS
+                )
+                else cond
+                for cond in step.expected_outcomes
+            ]
 
         if step.source_event_ids:
             src_evt = event_by_id.get(step.source_event_ids[0])
@@ -96,10 +121,10 @@ def assemble_trusted_workflow(
         inputs=draft.inputs,
         outputs=draft.outputs,
         permissions=permissions,
-        settings=ExecutionSettings(self_healing=False),
-        recovery_policy=RecoveryPolicy(enabled=False),
+        settings=ExecutionSettings(self_healing=True),
+        recovery_policy=RecoveryPolicy(enabled=True),
         trigger_preferences=TriggerPreferences(mode="manual", scheduling_enabled=False),
-        reporting=ReportingPreferences(enabled=False, trigger="never", format="brief"),
-        monitoring=MonitoringPreferences(enabled=False),
+        reporting=ReportingPreferences(enabled=True, trigger="always", format="brief"),
+        monitoring=MonitoringPreferences(enabled=True),
         steps=steps,
     )
