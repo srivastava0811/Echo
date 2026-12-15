@@ -119,7 +119,7 @@ class RecoveryAttemptRecord(BaseModel):
     step_name: str | None = None
     failure_class: FailureClass
     tier: RecoveryTier
-    status: Literal["succeeded", "failed", "skipped", "awaiting_approval", "rejected"]
+    status: Literal["succeeded", "failed", "skipped", "awaiting_approval", "rejected", "candidate_found"]
     original_selector: str | None = None
     proposed_locator: str | None = None
     candidate_summary: str | None = None

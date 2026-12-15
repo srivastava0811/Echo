@@ -105,6 +105,7 @@ export const GENERATION_PIPELINE_NODES: PipelineNodeDefinition[] = [
   { id: "interpreter_agent", label: "Interpreter Agent", role: "Understand intent & inputs", kind: "agent", phase: "phase2" },
   { id: "interpretation_validation", label: "Plan Check", role: "Validate agent plan", kind: "validation", phase: "phase2" },
   { id: "workflow_builder_agent", label: "Workflow Builder Agent", role: "Build automation steps", kind: "agent", phase: "phase2" },
+  { id: "workflow_compiler", label: "Workflow Compilation", role: "Check order & dependencies", kind: "validation" },
   { id: "schema_validation", label: "Workflow Check", role: "Verify step structure", kind: "validation", phase: "phase2" },
   { id: "security_policy", label: "Safety Policy", role: "Enforce allowed domains", kind: "validation", phase: "phase2" },
   { id: "persist_draft", label: "Save Draft", role: "Store reusable draft", kind: "artifact", phase: "phase2" },
@@ -138,7 +139,7 @@ export const SIMPLIFIED_GENERATION_STAGES: SimplifiedStageDefinition[] = [
     label: "Validate",
     role: "Check safety & structure",
     kind: "validation",
-    nodeIds: ["schema_validation", "security_policy", "persist_draft"],
+    nodeIds: ["workflow_compiler", "schema_validation", "security_policy", "persist_draft"],
   },
   {
     id: "stage_review",
@@ -228,6 +229,7 @@ export const SIMPLIFIED_RECOVERY_BRANCH_STAGES: SimplifiedStageDefinition[] = [
 ];
 
 export const MONITORING_PIPELINE_NODES: PipelineNodeDefinition[] = [
+  { id: "output_extraction", label: "Extraction Validation", role: "Validate fields and observed repairs", kind: "validation" },
   { id: "monitor_trigger", label: "Scheduled Trigger", role: "Dispatch authorized schedule", kind: "orchestrator", phase: "phase2" },
   { id: "monitor_validation", label: "Monitor Validation", role: "Check lock, policy & limits", kind: "validation", phase: "phase2" },
   { id: "playwright_browser", label: "Browser Session", role: "Launch Chromium", kind: "browser", phase: "phase2" },

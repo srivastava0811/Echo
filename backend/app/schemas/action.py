@@ -2,7 +2,7 @@
 
 from enum import Enum
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -10,6 +10,7 @@ from app.schemas.selector import ElementSelector
 
 _DANGEROUS_SCHEMES = ("javascript:", "data:text/html", "vbscript:", "file:")
 _SCRIPT_TAG_RE = re.compile(r"<\s*script\b", re.IGNORECASE)
+ObservedSelector = Annotated[str, Field(min_length=1, max_length=300)]
 
 
 class WorkflowActionType(str, Enum):
@@ -55,6 +56,18 @@ class ValidationCondition(BaseModel):
     timeout_ms: int = Field(default=5000, ge=100, le=60000)
 
 
+class ExtractionField(BaseModel):
+    """Optional typed contract; selectors in fields remain backward compatible."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    type: Literal["text", "integer", "number", "currency", "boolean", "url", "date"] = "text"
+    required: bool = True
+    selector_alternatives: list[ObservedSelector] = Field(default_factory=list, max_length=5)
+    evidence: Literal["observed", "proposed"] = "proposed"
+    label: str | None = Field(default=None, max_length=120)
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    unit: str | None = Field(default=None, max_length=30)
+
+
 class ActionParameters(BaseModel):
     """Strictly typed parameters for workflow step actions."""
 
@@ -76,6 +89,13 @@ class ActionParameters(BaseModel):
     # Phase 2 extraction, set_variable, and validate parameters
     collection_selector: str | None = Field(default=None, max_length=300)
     fields: dict[str, str] | None = Field(default=None, max_length=20)
+    field_specs: dict[str, ExtractionField] = Field(default_factory=dict, max_length=20)
+    collection_container: str | None = Field(default=None, max_length=300)
+    collection_alternatives: list[ObservedSelector] = Field(default_factory=list, max_length=5)
+    collection_evidence: Literal["observed", "proposed"] = "proposed"
+    allow_empty: bool = False
+    empty_state_selector: str | None = Field(default=None, max_length=300)
+    identity_field: str | None = Field(default=None, max_length=64)
     max_items: int | None = Field(default=None, ge=1, le=200)
     variable_name: str | None = Field(default=None, max_length=64)
     condition: ValidationConditionType | None = None

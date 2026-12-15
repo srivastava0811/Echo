@@ -11,6 +11,8 @@ import sqlite3
 from uuid import uuid4
 
 from app.core.exceptions import AppError
+from app.services.workflow_compiler import rechain
+from app.services.workflow_validation_service import validate_workflow_payload
 from app.schemas.variable import VariableType, WorkflowInputVariable
 from app.schemas.workflow import (
     WorkflowDefinition,
@@ -33,6 +35,10 @@ def compute_workflow_approval_hash(definition: WorkflowDefinition) -> str:
         "outputs": [o.model_dump(mode="json") for o in definition.outputs],
         "permissions": definition.permissions.model_dump(mode="json"),
         "settings": definition.settings.model_dump(mode="json"),
+        "recovery_policy": definition.recovery_policy.model_dump(mode="json"),
+        "reporting": definition.reporting.model_dump(mode="json"),
+        "monitoring": definition.monitoring.model_dump(mode="json"),
+        "trigger_preferences": definition.trigger_preferences.model_dump(mode="json"),
         "steps": [s.model_dump(mode="json") for s in definition.steps],
     }
     encoded = json.dumps(canonical_payload, sort_keys=True, separators=(",", ":")).encode(
@@ -130,6 +136,21 @@ class SQLiteWorkflowRepository(WorkflowRepository):
                 """
             )
             conn.commit()
+
+        # Hash/schema hardening requires explicit reapproval of incompatible saved behavior.
+        with self._connect() as conn:
+            approved_rows = conn.execute("SELECT * FROM workflows WHERE approval_hash IS NOT NULL").fetchall()
+        for row in approved_rows:
+            record = self._row_to_record(row)
+            validation = validate_workflow_payload(record.definition.model_dump(mode="json"))
+            if record.approval_hash != compute_workflow_approval_hash(record.definition) or not validation.valid:
+                record.status = WorkflowStatus.DRAFT
+                record.definition.status = WorkflowStatus.DRAFT
+                record.validation_result = validation
+                record.approval_hash = None
+                record.approved_at = None
+                record.approved_version = None
+                self._save_record(record)
 
     def create(self, record: WorkflowRecord) -> WorkflowRecord:
         with self._connect() as conn:
@@ -316,7 +337,26 @@ class SQLiteWorkflowRepository(WorkflowRepository):
             defn.inputs = patch.inputs
             execution_affecting = True
         if patch.steps is not None:
+            original_steps = {step.id: step for step in existing.definition.steps}
             defn.steps = patch.steps
+            if not defn.steps:
+                raise AppError(code="WORKFLOW_INVALID", message="Keep at least one step.", status_code=422)
+            rechain(defn.steps)
+            defn.entry_step = defn.steps[0].id
+            defn.permissions.approved_extraction_selectors = [s.parameters.collection_selector for s in defn.steps
+                if s.type.value == "extract" and s.parameters.collection_selector]
+            for step in defn.steps:
+                old = original_steps.get(step.id)
+                if step.type.value == "extract" and (old is None or old.parameters.collection_selector != step.parameters.collection_selector):
+                    step.parameters.collection_evidence = "proposed"
+                    step.parameters.collection_alternatives = []
+                    for spec in step.parameters.field_specs.values():
+                        spec.evidence = "proposed"
+                        spec.selector_alternatives = []
+                for name, spec in step.parameters.field_specs.items():
+                    if old is None or (old.parameters.fields or {}).get(name) != (step.parameters.fields or {}).get(name):
+                        spec.evidence = "proposed"
+                        spec.selector_alternatives = []
             execution_affecting = True
         if patch.outputs is not None:
             defn.outputs = patch.outputs
@@ -368,15 +408,12 @@ class SQLiteWorkflowRepository(WorkflowRepository):
         defn.updated_at = now
 
         # Re-validate the full authoritative WorkflowDefinition
-        validated_defn = WorkflowDefinition.model_validate(defn.model_dump(mode="python"))
-        validation = WorkflowValidationResult(
-            valid=True,
-            errors=[],
-            warnings=[],
-            workflow_id=validated_defn.id,
-            step_count=len(validated_defn.steps),
-            input_count=len(validated_defn.inputs),
-        )
+        validation = validate_workflow_payload(defn.model_dump(mode="json"))
+        # Schema errors cannot be persisted; logical errors remain editable drafts.
+        try:
+            validated_defn = WorkflowDefinition.model_validate(defn.model_dump(mode="python"))
+        except ValueError as exc:
+            raise AppError(code="WORKFLOW_INVALID", message="; ".join(validation.errors), status_code=422) from exc
 
         updated_record = existing.model_copy(
             update={
@@ -402,6 +439,7 @@ class SQLiteWorkflowRepository(WorkflowRepository):
                 message=f"Workflow '{workflow_id}' was not found.",
                 status_code=404,
             )
+        existing.validation_result = validate_workflow_payload(existing.definition.model_dump(mode="json"))
         if not existing.validation_result.valid:
             raise AppError(
                 code="WORKFLOW_INVALID",

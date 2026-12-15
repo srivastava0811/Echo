@@ -100,6 +100,41 @@ class RecoveryManager:
             return None
         return slot.payload
 
+    async def persist_extraction_repairs(self, *, workflow, step, output, run_id, execution_id):
+        """Tier 1 observed alternatives only, after complete field/type/identity validation.
+
+        Every run retries the original and revalidates alternatives. Approved workflow JSON
+        is never rewritten; this audit shares the existing verified-repair repository.
+        """
+        if not output.valid:
+            return
+        self.recovery_repo.create_attempt(RecoveryAttemptRecord(
+            id=f"recatt_{uuid4().hex[:12]}", execution_id=execution_id, workflow_id=workflow.id,
+            workflow_version=workflow.version, step_id=step.id, step_name=step.name,
+            failure_class=FailureClass.MISSING_EXTRACTED_DATA, tier=RecoveryTier.TIER1_DETERMINISTIC,
+            status="succeeded", original_selector=step.parameters.collection_selector,
+            explanation=f"Revalidated {len(output.repairs)} approved observed extraction alternative(s).",
+            validation_passed=True, created_at=datetime.now(timezone.utc)))
+        for repair in output.repairs[:25]:
+            now = datetime.now(timezone.utc)
+            previous = next((r for r in self.recovery_repo.find_verified_repairs(workflow.id, workflow.version, f"{step.id}:{repair['field']}")
+                if r.original_selector == repair["original"] and r.replacement_value == repair["replacement"]), None)
+            if previous:
+                self.recovery_repo.touch_verified_repair(previous.id, now)
+                repair["reused"] = "true"
+                await self.event_manager.emit(run_id, RunEventType.RECOVERY_SUCCEEDED, "output_extraction", "succeeded",
+                    f"Revalidated stored extraction repair: {repair['field']}", metadata=repair)
+                continue
+            self.recovery_repo.save_verified_repair(VerifiedRepairRecord(
+                id=f"rep_{uuid4().hex[:12]}", workflow_id=workflow.id,
+                workflow_version=workflow.version, step_id=f"{step.id}:{repair['field']}",
+                original_selector=repair["original"], replacement_strategy="observed_relative_css",
+                replacement_value=repair["replacement"], recovery_tier=RecoveryTier.TIER1_DETERMINISTIC,
+                validation_evidence="Approved observed alternative; unique visible relative field; complete typed records and identity validation.",
+                approved_by_user=False, created_at=now, last_verified_at=now))
+            await self.event_manager.emit(run_id, RunEventType.RECOVERY_SUCCEEDED,
+                "output_extraction", "succeeded", f"Validated extraction repair: {repair['field']}", metadata=repair)
+
     def submit_decision(
         self, execution_id: str, req: RecoveryDecisionRequest
     ) -> PendingRecoveryApproval | None:
@@ -155,6 +190,13 @@ class RecoveryManager:
         )
         return self.recovery_repo.save_verified_repair(repair)
 
+    async def finalize_recovery_outcome(self, *, execution_id, run_id, step, validated):
+        self.recovery_repo.finalize_candidate_attempts(execution_id, step.id, validated)
+        await self.event_manager.emit(run_id, RunEventType.RECOVERY_SUCCEEDED if validated else RunEventType.RECOVERY_FAILED,
+            "recovery_manager", "succeeded" if validated else "failed",
+            "Recovered action independently validated." if validated else "Replacement did not establish the expected outcome; stopped safely.",
+            metadata={"step_id": step.id, "validation_passed": validated})
+
     async def attempt_step_recovery(
         self,
         *,
@@ -169,10 +211,10 @@ class RecoveryManager:
         attempt_history: list[str],
         policy: RecoveryPolicy | None = None,
     ) -> RecoveryResolution:
-        active_policy = policy or RecoveryPolicy()
+        active_policy = policy or step.recovery_policy or workflow.recovery_policy
         failure_class = classify_failure(failure_category, error_message)
 
-        if not active_policy.enabled or not workflow.settings.self_healing:
+        if not active_policy.enabled or not workflow.settings.self_healing or active_policy.max_attempts == 0:
             return RecoveryResolution(
                 recovered=False,
                 failure_class=failure_class,
@@ -213,7 +255,7 @@ class RecoveryManager:
             return RecoveryResolution(recovered=False, failure_class=failure_class, explanation=msg)
 
         used_attempts = self._exec_attempt_counts.get(execution_id, 0)
-        if used_attempts >= self.MAX_RECOVERY_ATTEMPTS_PER_EXECUTION:
+        if used_attempts >= min(self.MAX_RECOVERY_ATTEMPTS_PER_EXECUTION, active_policy.max_attempts):
             msg = f"Execution recovery limit reached ({self.MAX_RECOVERY_ATTEMPTS_PER_EXECUTION} attempts)."
             await self.event_manager.emit(
                 run_id,
@@ -226,6 +268,12 @@ class RecoveryManager:
             return RecoveryResolution(recovered=False, failure_class=failure_class, explanation=msg)
 
         self._exec_attempt_counts[execution_id] = used_attempts + 1
+        from app.engine.execution_budget import consume_recovery
+        from app.core.exceptions import AppError
+        try:
+            consume_recovery()
+        except AppError as exc:
+            return RecoveryResolution(recovered=False, failure_class=failure_class, explanation=exc.message)
         orig_sel = (
             f"{step.target.selectors[0].type.value}={step.target.selectors[0].value}"
             if step.target and step.target.selectors
@@ -233,7 +281,7 @@ class RecoveryManager:
         )
 
         # Tier 1: Deterministic recovery (verified repair reuse + extended deterministic checks)
-        if active_policy.allow_tier1_deterministic:
+        if active_policy.allow_tier1_deterministic and not step.requires_approval:
             t1_start = time.perf_counter()
             await self.event_manager.emit(
                 run_id,
@@ -263,18 +311,18 @@ class RecoveryManager:
                         step_name=step.name,
                         failure_class=failure_class,
                         tier=RecoveryTier.TIER1_DETERMINISTIC,
-                        status="succeeded",
+                        status="candidate_found",
                         original_selector=orig_sel,
                         proposed_locator=resolved.selector_used,
                         explanation=t1_msg,
-                        validation_passed=True,
+                        validation_passed=False,
                         duration_ms=t1_ms,
                         created_at=datetime.now(timezone.utc),
                     )
                 )
                 await self.event_manager.emit(
                     run_id,
-                    RunEventType.RECOVERY_SUCCEEDED,
+                    RunEventType.RECOVERY_PROPOSAL_GENERATED,
                     "tier1_deterministic",
                     "succeeded",
                     f"Tier 1 resolved replacement locator ({resolved.selector_used})",
@@ -363,20 +411,20 @@ class RecoveryManager:
                             step_name=step.name,
                             failure_class=failure_class,
                             tier=RecoveryTier.TIER2_SEMANTIC,
-                            status="succeeded",
+                            status="candidate_found",
                             original_selector=orig_sel,
                             proposed_locator=cand_desc,
                             candidate_summary=best_match.candidate.accessible_name or best_match.candidate.visible_text,
                             explanation=t2_msg,
                             score=best_match.total_score,
-                            validation_passed=True,
+                            validation_passed=False,
                             duration_ms=t2_ms,
                             created_at=datetime.now(timezone.utc),
                         )
                     )
                     await self.event_manager.emit(
                         run_id,
-                        RunEventType.RECOVERY_SUCCEEDED,
+                        RunEventType.RECOVERY_PROPOSAL_GENERATED,
                         "tier2_semantic",
                         "succeeded",
                         f"Tier 2 found equivalent control: {best_match.candidate.accessible_name or cand_desc}",
@@ -680,14 +728,14 @@ class RecoveryManager:
                                 step_name=step.name,
                                 failure_class=failure_class,
                                 tier=RecoveryTier.TIER3_AI_AGENT,
-                                status="succeeded",
+                                status="candidate_found",
                                 original_selector=orig_sel,
                                 proposed_locator=cand_desc,
                                 candidate_summary=chosen.accessible_name or chosen.visible_text,
                                 explanation=proposal.explanation,
                                 requires_approval=needs_human,
                                 approved_by_user=approved_by_user if needs_human else None,
-                                validation_passed=True,
+                                validation_passed=False,
                                 model_name=agent_res.metadata.model,
                                 input_tokens=agent_res.metadata.input_tokens,
                                 output_tokens=agent_res.metadata.output_tokens,
@@ -697,7 +745,7 @@ class RecoveryManager:
                         )
                         await self.event_manager.emit(
                             run_id,
-                            RunEventType.RECOVERY_SUCCEEDED,
+                            RunEventType.RECOVERY_PROPOSAL_GENERATED,
                             "recovery_agent",
                             "succeeded",
                             f"Recovery Agent identified valid replacement: {chosen.accessible_name or cand_desc}",

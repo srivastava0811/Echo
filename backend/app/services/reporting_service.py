@@ -163,6 +163,12 @@ class ReportingService:
             )
 
         reporter_input = ReporterInput(
+            deterministic_metrics={"output_record_counts": {out.output_id: len(out.value) if isinstance(out.value, list) else 1 for out in record.extracted_outputs if out.valid},
+                "completed_steps": record.completed_step_count, "duration_ms": record.duration_ms,
+                "recovery_count": sum(a.status == "succeeded" and a.validation_passed for a in recovery_attempts),
+                "added": len(comparison.added) if comparison.compatible else 0,
+                "modified": len(comparison.modified) if comparison.compatible else 0,
+                "removed": len(comparison.removed) if comparison.compatible else 0},
             execution_id=record.execution_id,
             workflow_id=record.workflow_id,
             workflow_name=record.workflow_name,

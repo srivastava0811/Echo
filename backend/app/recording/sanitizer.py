@@ -83,10 +83,8 @@ class SanitizationResult:
 def sanitize_url(url: str) -> tuple[str, int]:
     """Redact sensitive query parameter values in URLs."""
     parsed = urlparse(url)
-    if not parsed.query:
-        return url, 0
-
-    redactions = 0
+    redactions = int(bool(parsed.fragment)) + int(bool(parsed.username or parsed.password))
+    safe_netloc = parsed.netloc.rsplit("@", 1)[-1]
     sanitized_pairs: list[tuple[str, str]] = []
     for k, v in parse_qsl(parsed.query, keep_blank_values=True):
         lowered = k.lower()
@@ -103,7 +101,7 @@ def sanitize_url(url: str) -> tuple[str, int]:
     rebuilt = urlunparse(
         (
             parsed.scheme,
-            parsed.netloc,
+            safe_netloc,
             parsed.path,
             parsed.params,
             urlencode(sanitized_pairs),
@@ -228,6 +226,16 @@ def sanitize_events(events: list[BrowserEvent]) -> SanitizationResult:
             clean_element, el_redactions = _sanitize_element_metadata(clean_element)
             redacted_fields += el_redactions
 
+        structural_context = event.structural_context
+        if structural_context:
+            updates = {}
+            for key in ("container_tag", "container_selector", "nearby_heading"):
+                cleaned, count = sanitize_text(getattr(structural_context, key), max_length=300 if key == "container_selector" else 160)
+                updates[key] = cleaned
+                redacted_fields += count
+            updates["child_tags"] = [tag for tag in structural_context.child_tags if re.fullmatch(r"[a-z][a-z0-9-]{0,39}", tag)]
+            structural_context = structural_context.model_copy(update=updates)
+
         safe_events.append(
             event.model_copy(
                 update={
@@ -236,6 +244,7 @@ def sanitize_events(events: list[BrowserEvent]) -> SanitizationResult:
                     "semantic_context": clean_context,
                     "parameters": clean_params[0],
                     "element": clean_element,
+                    "structural_context": structural_context,
                 }
             )
         )
@@ -252,6 +261,21 @@ def _sanitize_parameters(
 ) -> tuple[RecordedEventParameters, int]:
     redactions = 0
     updates: dict[str, object] = {}
+
+    if params.extraction:
+        extraction = params.extraction.model_copy(deep=True)
+        # No sample data or arbitrary DOM is accepted. Sanitize all selector/label evidence.
+        for key in ("collection_selector", "collection_container", "identity_field"):
+            clean, count = sanitize_text(getattr(extraction, key), max_length=300)
+            setattr(extraction, key, clean)
+            redactions += count
+        extraction.fields = {sanitize_text(k, 64)[0] or "field": sanitize_text(v, 300)[0] or ":not(*)" for k, v in extraction.fields.items()}
+        extraction.collection_alternatives = [sanitize_text(v, 300)[0] or ":not(*)" for v in extraction.collection_alternatives]
+        for spec in extraction.field_specs.values():
+            spec.label, count = sanitize_text(spec.label, 120)
+            redactions += count
+            spec.selector_alternatives = [sanitize_text(v, 300)[0] or ":not(*)" for v in spec.selector_alternatives]
+        updates["extraction"] = extraction
 
     if params.url is not None:
         clean_url, count = sanitize_url(params.url)

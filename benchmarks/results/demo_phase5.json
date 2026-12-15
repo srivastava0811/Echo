@@ -1,0 +1,227 @@
+{
+  "evaluation_date_local": "2026-12-14 America/New_York",
+  "live_source": "artifacts/phase5/20261215T035609624657Z_live/results.json",
+  "fixture_source": "artifacts/phase5/20261215T034159647140Z_fixture/results.json",
+  "live_runs": [
+    {
+      "run": 1,
+      "passed": true,
+      "checks": [
+        "actual_recorder_capture",
+        "workflow_generated",
+        "compiler_validated",
+        "explicit_approval",
+        "real_browser_execution",
+        "typed_structured_output",
+        "historical_baseline",
+        "changed_input_execution",
+        "monitoring_authorized",
+        "actual_scheduled_execution",
+        "validated_extraction_recovery",
+        "new_validated_snapshot",
+        "correct_change_detection",
+        "grounded_report",
+        "persisted_notification",
+        "correct_notification_link",
+        "monitor_history",
+        "verified_repair_revalidated_and_reused",
+        "unchanged_run_no_false_discovery",
+        "incomplete_extraction_rejected_from_baseline"
+      ],
+      "latencies_ms": {
+        "generation": 16585,
+        "execution_Aurora": 1227,
+        "execution_Selector": 963,
+        "mutation_to_notification": 34530
+      },
+      "generation_model_attempts": 10,
+      "generation_input_tokens": 10608,
+      "generation_output_tokens": 2853,
+      "report_model": "gemini-3.5-flash-lite",
+      "report_generation_mode": "ai",
+      "report_duration_ms": 3776,
+      "validated_record_count": 2,
+      "report_fallback_failures": [
+        [
+          {
+            "model": "gemini-3.5-flash",
+            "code": "GEMINI_API_ERROR",
+            "http_status": "429"
+          },
+          {
+            "model": "gemini-3.5-flash",
+            "code": "GEMINI_API_ERROR",
+            "http_status": "429"
+          }
+        ]
+      ],
+      "extraction_step_durations_ms": [
+        231
+      ],
+      "snapshot_output_schema": "1.1.0",
+      "posthoc_persisted_unchanged_run_discovery_notifications": 0,
+      "posthoc_unchanged_manual_monitor_executions": 1,
+      "posthoc_total_persisted_discoveries": 1
+    },
+    {
+      "run": 2,
+      "passed": true,
+      "checks": [
+        "actual_recorder_capture",
+        "workflow_generated",
+        "compiler_validated",
+        "explicit_approval",
+        "real_browser_execution",
+        "typed_structured_output",
+        "historical_baseline",
+        "changed_input_execution",
+        "monitoring_authorized",
+        "actual_scheduled_execution",
+        "validated_extraction_recovery",
+        "new_validated_snapshot",
+        "correct_change_detection",
+        "grounded_report",
+        "persisted_notification",
+        "correct_notification_link",
+        "monitor_history",
+        "verified_repair_revalidated_and_reused",
+        "unchanged_run_no_false_discovery",
+        "incomplete_extraction_rejected_from_baseline"
+      ],
+      "latencies_ms": {
+        "generation": 13194,
+        "execution_Aurora": 1257,
+        "execution_Selector": 1044,
+        "mutation_to_notification": 33542
+      },
+      "generation_model_attempts": 9,
+      "generation_input_tokens": 10694,
+      "generation_output_tokens": 3264,
+      "report_model": "gemini-3.5-flash-lite",
+      "report_generation_mode": "ai",
+      "report_duration_ms": 2709,
+      "validated_record_count": 2,
+      "report_fallback_failures": [
+        [
+          {
+            "model": "gemini-3.5-flash",
+            "code": "GEMINI_API_ERROR",
+            "http_status": "429"
+          },
+          {
+            "model": "gemini-3.5-flash",
+            "code": "GEMINI_API_ERROR",
+            "http_status": "429"
+          }
+        ]
+      ],
+      "extraction_step_durations_ms": [
+        233
+      ],
+      "snapshot_output_schema": "1.1.0",
+      "posthoc_persisted_unchanged_run_discovery_notifications": 0,
+      "posthoc_unchanged_manual_monitor_executions": 1,
+      "posthoc_total_persisted_discoveries": 1
+    }
+  ],
+  "fixture_runs": [
+    {
+      "run": 1,
+      "passed": true,
+      "checks": [
+        "actual_recorder_capture",
+        "workflow_generated",
+        "compiler_validated",
+        "explicit_approval",
+        "real_browser_execution",
+        "typed_structured_output",
+        "historical_baseline",
+        "changed_input_execution",
+        "monitoring_authorized",
+        "actual_scheduled_execution",
+        "validated_extraction_recovery",
+        "new_validated_snapshot",
+        "correct_change_detection",
+        "grounded_report",
+        "persisted_notification",
+        "correct_notification_link",
+        "monitor_history",
+        "verified_repair_revalidated_and_reused",
+        "unchanged_run_no_false_discovery",
+        "incomplete_extraction_rejected_from_baseline"
+      ],
+      "latencies_ms": {
+        "generation": 333,
+        "execution_Aurora": 2388,
+        "execution_Selector": 1446,
+        "mutation_to_notification": 31078
+      },
+      "generation_model_attempts": 2,
+      "generation_input_tokens": 3819,
+      "generation_output_tokens": 1477,
+      "report_model": "mock-deterministic-v1",
+      "report_generation_mode": "ai",
+      "report_duration_ms": 31,
+      "validated_record_count": 2,
+      "report_fallback_failures": [
+        []
+      ],
+      "extraction_step_durations_ms": [
+        239
+      ],
+      "snapshot_output_schema": "1.0.0 at that earlier run",
+      "posthoc_persisted_unchanged_run_discovery_notifications": 0,
+      "posthoc_unchanged_manual_monitor_executions": 1,
+      "posthoc_total_persisted_discoveries": 1
+    },
+    {
+      "run": 2,
+      "passed": true,
+      "checks": [
+        "actual_recorder_capture",
+        "workflow_generated",
+        "compiler_validated",
+        "explicit_approval",
+        "real_browser_execution",
+        "typed_structured_output",
+        "historical_baseline",
+        "changed_input_execution",
+        "monitoring_authorized",
+        "actual_scheduled_execution",
+        "validated_extraction_recovery",
+        "new_validated_snapshot",
+        "correct_change_detection",
+        "grounded_report",
+        "persisted_notification",
+        "correct_notification_link",
+        "monitor_history",
+        "verified_repair_revalidated_and_reused",
+        "unchanged_run_no_false_discovery",
+        "incomplete_extraction_rejected_from_baseline"
+      ],
+      "latencies_ms": {
+        "generation": 162,
+        "execution_Aurora": 926,
+        "execution_Selector": 714,
+        "mutation_to_notification": 30912
+      },
+      "generation_model_attempts": 2,
+      "generation_input_tokens": 3819,
+      "generation_output_tokens": 1477,
+      "report_model": "mock-deterministic-v1",
+      "report_generation_mode": "ai",
+      "report_duration_ms": 26,
+      "validated_record_count": 2,
+      "report_fallback_failures": [
+        []
+      ],
+      "extraction_step_durations_ms": [
+        237
+      ],
+      "snapshot_output_schema": "1.0.0 at that earlier run",
+      "posthoc_persisted_unchanged_run_discovery_notifications": 0,
+      "posthoc_unchanged_manual_monitor_executions": 1,
+      "posthoc_total_persisted_discoveries": 1
+    }
+  ]
+}

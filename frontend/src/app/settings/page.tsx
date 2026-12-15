@@ -17,6 +17,7 @@ import { FRONTEND_CONFIG } from "@/lib/config";
 import { cn } from "@/lib/utils";
 import { type ThemePreference, useTheme } from "@/providers/theme-provider";
 import { formatBytes } from "@/utils/format";
+import { ReadinessCheck } from "@/components/shared/readiness-check";
 
 const THEME_CARDS: Array<{
   value: ThemePreference;
@@ -55,6 +56,7 @@ export default function SettingsPage() {
         description="Configure appearance, verify backend connectivity, and review extension & privacy boundaries."
       />
 
+      <ReadinessCheck />
       <Card>
         <CardHeader>
           <CardTitle>Appearance</CardTitle>

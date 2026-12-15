@@ -75,6 +75,17 @@
           "title": "Sequence Number",
           "type": "integer"
         },
+        "structural_context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordingContext"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "timestamp": {
           "format": "date-time",
           "title": "Timestamp",
@@ -105,7 +116,8 @@
         "radio",
         "navigate",
         "submit",
-        "scroll"
+        "scroll",
+        "extract"
       ],
       "title": "BrowserEventType",
       "type": "string"
@@ -304,6 +316,91 @@
       "title": "ElementSelector",
       "type": "object"
     },
+    "ExtractionField": {
+      "additionalProperties": false,
+      "description": "Optional typed contract; selectors in fields remain backward compatible.",
+      "properties": {
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        },
+        "evidence": {
+          "default": "proposed",
+          "enum": [
+            "observed",
+            "proposed"
+          ],
+          "title": "Evidence",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "selector_alternatives": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Selector Alternatives",
+          "type": "array"
+        },
+        "type": {
+          "default": "text",
+          "enum": [
+            "text",
+            "integer",
+            "number",
+            "currency",
+            "boolean",
+            "url",
+            "date"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 30,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        }
+      },
+      "title": "ExtractionField",
+      "type": "object"
+    },
     "ParentElementSummary": {
       "additionalProperties": false,
       "description": "Lightweight summary of the immediate meaningful parent element.",
@@ -433,6 +530,17 @@
           "default": null,
           "title": "Checked"
         },
+        "extraction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordedExtraction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "scroll_direction": {
           "anyOf": [
             {
@@ -546,6 +654,130 @@
         }
       },
       "title": "RecordedEventParameters",
+      "type": "object"
+    },
+    "RecordedExtraction": {
+      "additionalProperties": false,
+      "properties": {
+        "collection_alternatives": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Collection Alternatives",
+          "type": "array"
+        },
+        "collection_container": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collection Container"
+        },
+        "collection_selector": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Collection Selector",
+          "type": "string"
+        },
+        "confirmed": {
+          "default": false,
+          "title": "Confirmed",
+          "type": "boolean"
+        },
+        "field_specs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ExtractionField"
+          },
+          "maxProperties": 20,
+          "title": "Field Specs",
+          "type": "object"
+        },
+        "fields": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "maxProperties": 20,
+          "minProperties": 1,
+          "title": "Fields",
+          "type": "object"
+        },
+        "identity_field": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity Field"
+        }
+      },
+      "required": [
+        "collection_selector",
+        "fields"
+      ],
+      "title": "RecordedExtraction",
+      "type": "object"
+    },
+    "RecordingContext": {
+      "additionalProperties": false,
+      "properties": {
+        "child_tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Child Tags",
+          "type": "array"
+        },
+        "container_selector": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Container Selector"
+        },
+        "container_tag": {
+          "maxLength": 40,
+          "title": "Container Tag",
+          "type": "string"
+        },
+        "nearby_heading": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nearby Heading"
+        }
+      },
+      "required": [
+        "container_tag"
+      ],
+      "title": "RecordingContext",
       "type": "object"
     },
     "RecordingStatus": {

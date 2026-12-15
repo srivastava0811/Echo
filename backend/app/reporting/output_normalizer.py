@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-_NUMERIC_RE = re.compile(r"^[\$\€\£\¥]?\s*([+-]?\d{1,3}(?:,\d{3})*(?:\.\d+)?|[+-]?\d+(?:\.\d+)?)\s*%?$")
+_NUMERIC_RE = re.compile(r"^[\$\u20ac\u00a3\u00a5]?\s*([+-]?\d{1,3}(?:,\d{3})*(?:\.\d+)?|[+-]?\d+(?:\.\d+)?)\s*%?$")
 
 
 def normalize_text_value(value: Any) -> str:
@@ -41,8 +41,18 @@ def values_semantically_equal(prev: Any, curr: Any) -> bool:
         return True
     prev_num = parse_numeric_value(prev)
     curr_num = parse_numeric_value(curr)
-    if prev_num is not None and curr_num is not None:
+    if prev_num is not None and curr_num is not None and unit_token(prev) == unit_token(curr):
         return abs(prev_num - curr_num) < 1e-9
     if isinstance(prev, str) and isinstance(curr, str):
         return normalize_text_value(prev) == normalize_text_value(curr)
     return False
+
+
+def unit_token(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    for symbol, code in (("$", "USD"), ("€", "EUR"), ("£", "GBP"), ("%", "%")):
+        if symbol in value:
+            return code
+    match = re.search(r"\b(USD|EUR|GBP|CAD|JPY|kg|ms|cm)\b", value)
+    return match.group(1) if match else None

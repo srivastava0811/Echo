@@ -14,6 +14,7 @@ import {
 import { DEFAULT_FRONTEND_URL } from "../utils/url-authorization";
 
 export interface OverlayCallbacks {
+  onExtract?: () => void;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -563,6 +564,7 @@ export class RecordingOverlay {
           <span class="meta mono" id="echo-overlay-timer">00:00</span>
           <span class="meta mono" id="echo-overlay-count">0 events</span>
           <button type="button" class="btn" id="echo-overlay-toggle-btn"></button>
+          <button type="button" class="btn" id="echo-overlay-extract-btn">Extract Data</button>
           <button type="button" class="btn btn-stop" id="echo-overlay-stop-btn"></button>
           <button type="button" class="btn btn-primary hidden" id="echo-overlay-restore-btn" style="height:26px;padding:0 10px;font-size:11px;">
             Review &amp; Submit
@@ -707,6 +709,7 @@ export class RecordingOverlay {
       e.stopPropagation();
       this.callbacks.onStop();
     });
+    shadow.getElementById("echo-overlay-extract-btn")?.addEventListener("click", () => this.callbacks.onExtract?.());
 
     shadow.getElementById("echo-overlay-restore-btn")?.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -820,6 +823,7 @@ export class RecordingOverlay {
     const count = this.shadow.getElementById("echo-overlay-count");
     const toggleBtn = this.shadow.getElementById("echo-overlay-toggle-btn");
     const stopBtn = this.shadow.getElementById("echo-overlay-stop-btn");
+    this.shadow.getElementById("echo-overlay-extract-btn")?.classList.toggle("hidden", state.status !== "recording");
     const restoreBtn = this.shadow.getElementById("echo-overlay-restore-btn");
 
     if (count) {

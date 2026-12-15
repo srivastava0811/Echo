@@ -57,7 +57,10 @@ async def handle_fill(ctx: ActionExecutionContext) -> ActionHandlerResult:
         )
     resolved = await _resolve_or_override(ctx)
     await resolved.locator.fill(value, timeout=ctx.timeout_ms)
-    return ActionHandlerResult(selector_used=resolved.selector_used)
+    if await resolved.locator.input_value(timeout=ctx.timeout_ms) != value:
+        raise AppError(code="OUTCOME_VALIDATION_FAILED", message="Input did not retain the requested value.", status_code=422)
+    return ActionHandlerResult(selector_used=resolved.selector_used, validation_passed=True,
+        validation_details="Input retained the requested value.")
 
 
 async def handle_select(ctx: ActionExecutionContext) -> ActionHandlerResult:

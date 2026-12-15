@@ -1,6 +1,8 @@
 """Health and non-secret runtime configuration status endpoint."""
 
 from datetime import datetime, timezone
+from pathlib import Path
+import asyncio
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
@@ -9,6 +11,38 @@ from app.core.config import Settings
 from app.database.base import RecordingRepository
 
 router = APIRouter(tags=["health"])
+
+
+@router.get("/readiness")
+async def readiness(request: Request) -> dict:
+    """Probe local components explicitly; configured AI is never labeled operational."""
+    import httpx
+    from playwright.async_api import async_playwright
+    from app.engine.recovery.scoring import _try_get_embedder
+    settings = request.app.state.settings
+    statuses = {"backend": "available", "database": "available" if request.app.state.repository.health_check() else "unavailable",
+        "scheduler": "available" if request.app.state.scheduler.is_running else "unavailable",
+        "ai_provider": "configured_but_unverified" if settings.gemini_api_key.strip() else "unavailable",
+        "extension_build": "available" if (Path(__file__).resolve().parents[4] / "extension/dist/manifest.json").exists() else "unavailable"}
+    async def probe(name, url):
+        try:
+            async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
+                response = await client.get(url)
+                statuses[name] = "available" if response.is_success else "unavailable"
+        except Exception:
+            statuses[name] = "unavailable"
+    await asyncio.gather(probe("frontend", settings.frontend_origins[0] if settings.frontend_origins else "http://127.0.0.1:3100"),
+        probe("demo_website", settings.allowed_demo_origins[0] + "/api/lab/state" if settings.allowed_demo_origins else "http://127.0.0.1:8080/api/lab/state"))
+    try:
+        async with async_playwright() as pw:
+            browser = await pw.chromium.launch(headless=True)
+            await browser.close()
+        statuses["chromium"] = "available"
+    except Exception:
+        statuses["chromium"] = "unavailable"
+    statuses["local_embeddings"] = "available" if await asyncio.to_thread(_try_get_embedder) is not None else "optional_dependency_unavailable"
+    return {"components": statuses, "ai_note": "No paid request was made. Run the explicit live demo verification to test provider connectivity.",
+        "monitoring_note": "Scheduled monitoring requires the backend and host machine to remain running."}
 
 
 class HealthResponse(BaseModel):

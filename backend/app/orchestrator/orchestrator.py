@@ -59,12 +59,14 @@ from app.schemas.execution import (
     TriggerType,
 )
 from app.schemas.recovery import PendingRecoveryApproval, RecoveryDecisionRequest
-from app.schemas.monitor import ReportingPolicyMode
+from app.schemas.monitor import ReportingPolicyMode, MonitorExecutionPolicy
+from app.engine.execution_budget import ExecutionBudget, current_budget
 from app.schemas.report import ExecutionReport, ReportMode, SnapshotComparisonResult
 from app.schemas.workflow import WorkflowRecord, WorkflowStatus
 from app.security.policy_validator import validate_workflow_security_policy
 from app.services.reporting_service import ReportingService
 from app.services.workflow_validation_service import validate_workflow_payload
+from app.services.workflow_compiler import compile_workflow
 
 logger = get_logger("echo.orchestrator")
 
@@ -422,21 +424,12 @@ class EchoOrchestrator:
                 session,
                 allowed_execution_origins=self.settings.allowed_execution_origins,
             )
-            validation_res = validate_workflow_payload(workflow_def.model_dump(mode="json"))
-            if not validation_res.valid:
-                await self.event_manager.emit(
-                    generation_id,
-                    RunEventType.VALIDATION_FAILED,
-                    "schema_validation",
-                    "failed",
-                    "; ".join(validation_res.errors),
-                    duration_ms=int((time.perf_counter() - sval_t0) * 1000),
-                )
-                raise AppError(
-                    code="WORKFLOW_VALIDATION_FAILED",
-                    message="; ".join(validation_res.errors),
-                    status_code=422,
-                )
+            workflow_def, validation_res = compile_workflow(workflow_def, correct_order=True)
+            await self.event_manager.emit(generation_id, RunEventType.VALIDATION_COMPLETED,
+                "workflow_compiler", "succeeded" if validation_res.valid else "failed",
+                "Workflow compiled" if validation_res.valid else "Workflow needs corrections before approval",
+                metadata={"diagnostics": [d.model_dump() for d in validation_res.diagnostics]})
+            # Logical compiler errors remain on the schema-valid editable draft.
 
             await self.event_manager.emit(
                 generation_id,
@@ -581,6 +574,7 @@ class EchoOrchestrator:
         trigger_type: TriggerType = TriggerType.MANUAL,
         trigger_id: str = "manual_user",
         reporting_policy: ReportingPolicyMode | None = None,
+        execution_policy: MonitorExecutionPolicy | None = None,
         post_execution_hook: Callable[
             [ExecutionRecord, SnapshotComparisonResult | None, ExecutionReport | None],
             Awaitable[None],
@@ -605,6 +599,9 @@ class EchoOrchestrator:
             )
 
         current_hash = compute_workflow_approval_hash(wf_record.definition)
+        compiled_validation = validate_workflow_payload(wf_record.definition.model_dump(mode="json"))
+        if not compiled_validation.valid:
+            raise AppError(code="WORKFLOW_INVALID", message="; ".join(compiled_validation.errors), status_code=422)
         if current_hash != wf_record.approval_hash:
             raise AppError(
                 code="APPROVAL_INVALIDATED",
@@ -664,6 +661,7 @@ class EchoOrchestrator:
                 wf_record,
                 self_healing_override=request.self_healing,
                 reporting_policy=reporting_policy,
+                execution_policy=execution_policy,
                 post_execution_hook=post_execution_hook,
                 on_cleanup_hook=on_cleanup_hook,
             )
@@ -751,6 +749,7 @@ class EchoOrchestrator:
         *,
         self_healing_override: bool | None = None,
         reporting_policy: ReportingPolicyMode | None = None,
+        execution_policy: MonitorExecutionPolicy | None = None,
         post_execution_hook: Callable[
             [ExecutionRecord, SnapshotComparisonResult | None, ExecutionReport | None],
             Awaitable[None],
@@ -762,6 +761,11 @@ class EchoOrchestrator:
         run_id = exec_record.run_id
         latest_report: ExecutionReport | None = None
         comparison: SnapshotComparisonResult | None = None
+        monitor_hook_attempted = False
+        budget_token = current_budget.set(ExecutionBudget(
+            deadline=t0 + execution_policy.max_duration_seconds,
+            ai_calls_left=execution_policy.max_ai_calls_per_execution,
+            recoveries_left=execution_policy.max_recovery_attempts) if execution_policy else None)
         try:
             is_monitor_run = (
                 exec_record.trigger_type != TriggerType.MANUAL
@@ -832,7 +836,7 @@ class EchoOrchestrator:
                     }
                 )
 
-            outcome = await self.executor.execute_workflow(
+            execution = self.executor.execute_workflow(
                 effective_defn,
                 execution_id=exec_record.execution_id,
                 run_id=run_id,
@@ -840,6 +844,8 @@ class EchoOrchestrator:
                 execution_mode=exec_record.execution_mode,
                 allowed_execution_origins=self.settings.allowed_execution_origins,
             )
+            budget = current_budget.get()
+            outcome = await asyncio.wait_for(execution, timeout=budget.remaining_seconds) if budget else await execution
 
             exec_record.status = outcome.status
             exec_record.validation_status = outcome.validation_status
@@ -939,6 +945,7 @@ class EchoOrchestrator:
                     comparison = None
 
             if post_execution_hook is not None:
+                monitor_hook_attempted = True
                 try:
                     await post_execution_hook(exec_record, comparison, latest_report)
                 except Exception as hook_exc:
@@ -1014,6 +1021,11 @@ class EchoOrchestrator:
                 duration_ms=exec_record.duration_ms,
             )
         finally:
+            if post_execution_hook is not None and not monitor_hook_attempted:
+                try:
+                    await post_execution_hook(exec_record, comparison, latest_report)
+                except Exception as hook_exc:
+                    logger.warning("Monitor failure finalization failed", extra={"error": str(hook_exc)[:200]})
             if on_cleanup_hook is not None:
                 try:
                     await on_cleanup_hook(exec_record)
@@ -1023,3 +1035,4 @@ class EchoOrchestrator:
                         extra={"execution_id": exec_record.execution_id, "error": str(cleanup_exc)[:200]},
                     )
             await self.event_manager.close_run(run_id)
+            current_budget.reset(budget_token)

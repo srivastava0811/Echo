@@ -79,7 +79,7 @@ def test_rejects_external_domain_navigation(client: TestClient) -> None:
     assert any("allowed_domains" in err for err in body["errors"])
 
 
-def test_assemble_trusted_workflow_normalizes_selectorless_element_outcome() -> None:
+def test_assemble_trusted_workflow_preserves_unverifiable_outcome_for_correction() -> None:
     from app.agents.workflow_builder.schemas import WorkflowBuilderDraft
     from app.agents.workflow_builder.tools import assemble_trusted_workflow
     from app.recording.event_processor import process_recording_request
@@ -136,6 +136,10 @@ def test_assemble_trusted_workflow_normalizes_selectorless_element_outcome() -> 
         session,
         allowed_execution_origins=["http://localhost:8080"],
     )
-    assert wf.steps[0].expected_outcomes[0].type == ValidationConditionType.RESULTS_UPDATED
+    assert wf.steps[0].expected_outcomes[0].type == ValidationConditionType.ELEMENT_VISIBLE
+    from app.services.workflow_compiler import compile_workflow
+    _, validation = compile_workflow(wf)
+    assert not validation.valid
+    assert any(d.category == "missing_expected_outcome" for d in validation.diagnostics)
     assert wf.steps[0].expected_outcomes[0].expected == "Product detail modal is open"
     assert wf.steps[0].expected_outcomes[0].target_selector is None

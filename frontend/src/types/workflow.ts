@@ -51,6 +51,13 @@ export interface ValidationCondition {
 }
 
 export interface ActionParameters {
+  field_specs?: Record<string, ExtractionField>;
+  collection_container?: string | null;
+  collection_alternatives?: string[];
+  collection_evidence?: "observed" | "proposed";
+  allow_empty?: boolean;
+  empty_state_selector?: string | null;
+  identity_field?: string | null;
   url?: string | null;
   value?: string | null;
   option_value?: string | null;
@@ -70,6 +77,16 @@ export interface ActionParameters {
   condition?: ValidationConditionType | null;
   expected?: string | null;
   min_count?: number | null;
+}
+
+export interface ExtractionField {
+  type: "text" | "integer" | "number" | "currency" | "boolean" | "url" | "date";
+  required: boolean;
+  evidence: "observed" | "proposed";
+  selector_alternatives?: string[];
+  label?: string | null;
+  currency?: string | null;
+  unit?: string | null;
 }
 
 export interface WorkflowInputVariable {
@@ -112,6 +129,9 @@ export interface WorkflowTarget {
 }
 
 export interface WorkflowStep {
+  depends_on?: string[];
+  preconditions?: ValidationCondition[];
+  objective_critical?: boolean;
   id: string;
   type: WorkflowActionType;
   name: string;
@@ -174,6 +194,7 @@ export interface WorkflowDefinition {
 }
 
 export interface WorkflowValidationResult {
+  diagnostics?: { category: string; severity: "error" | "warning" | "info"; message: string; step_id?: string | null; evidence?: string[] }[];
   valid: boolean;
   errors: string[];
   warnings: string[];

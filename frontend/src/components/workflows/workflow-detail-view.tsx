@@ -58,6 +58,7 @@ import type {
   WorkflowStep,
 } from "@/types/workflow";
 import { cn } from "@/lib/utils";
+import { WorkflowEditor, CompilerFeedback, ExtractionPreview } from "@/components/workflows/workflow-editor";
 import { formatDurationMs, formatTimestamp } from "@/utils/format";
 
 function getStepIcon(type: WorkflowActionType) {
@@ -120,6 +121,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("review");
   const tabInitializedRef = useRef(false);
 
@@ -630,7 +632,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
               <Button
                 size="default"
                 onClick={() => void handleApprove()}
-                disabled={saving}
+                disabled={saving || editing || !workflow.validation_result.valid}
                 data-testid="approve-workflow-btn"
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -677,7 +679,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
       </header>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap">
           <TabsTrigger value="review">
             Review ({workflow.definition.steps.length} actions)
           </TabsTrigger>
@@ -686,6 +688,9 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
         </TabsList>
 
         <TabsContent value="review" className="space-y-6">
+          <CompilerFeedback result={workflow.validation_result} />
+          <WorkflowEditor workflow={workflow} onSaved={setWorkflow} onEditingChange={setEditing} />
+          {workflow.definition.steps.filter(s => s.type === "extract").map(step => <div key={step.id} className="rounded-panel border border-border bg-surface p-4"><ExtractionPreview step={step} sample={activeExec?.workflow_version === workflow.version ? activeExec.extracted_outputs.find(out => out.output_id === step.parameters.output_key) : undefined} /></div>)}
           {/* 1. Configurable Inputs — prominent and visible by default */}
           <section
             aria-label="Configurable inputs"

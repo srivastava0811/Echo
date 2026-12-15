@@ -120,6 +120,7 @@ def create_app(
         report_repo.initialize()
         monitor_repo.initialize()
         notification_repo.initialize()
+        monitoring_manager.reconcile_authorizations()
         scheduler.start()
         reconciled = await scheduler.reconcile_on_startup()
         logger.info(

@@ -44,6 +44,12 @@ GENERATION_PIPELINE_NODES: list[PipelineNodeSpec] = [
         "phase": "phase2",
     },
     {
+        "id": "workflow_compiler",
+        "label": "Workflow Compilation",
+        "responsibility": "Check demonstrated chronology, dependencies, outputs and validation coverage",
+        "phase": "phase5",
+    },
+    {
         "id": "schema_validation",
         "label": "Schema Validation",
         "responsibility": "Validate WorkflowDefinition against authoritative Pydantic rules",

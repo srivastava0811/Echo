@@ -49,7 +49,7 @@ function formatFindingEyebrow(category: ReportFinding["category"]): {
 } {
   switch (category) {
     case "change":
-      return { label: "New finding", colorClass: "text-accent-text" };
+      return { label: "Collected information", colorClass: "text-accent-text" };
     case "recovery":
       return { label: "Self-healing", colorClass: "text-status-success" };
     case "warning":
@@ -57,7 +57,7 @@ function formatFindingEyebrow(category: ReportFinding["category"]): {
     case "completion":
       return { label: "Completed", colorClass: "text-ink-muted" };
     default:
-      return { label: "New finding", colorClass: "text-accent-text" };
+      return { label: "Report finding", colorClass: "text-accent-text" };
   }
 }
 
@@ -330,7 +330,7 @@ export function ReportView({
       {report.accomplishments.length > 0 ? (
         <details className="rounded-panel border border-border bg-surface px-4 py-3 text-[13.5px]">
           <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink-primary">
-            Steps performed ({report.accomplishments.length} completed)
+            Reported accomplishments ({report.accomplishments.length})
           </summary>
           <ul className="mt-2.5 space-y-1.5 border-t border-border pt-2.5 text-[14px] text-ink-secondary">
             {report.accomplishments.map((item, idx) => (

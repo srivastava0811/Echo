@@ -11,6 +11,13 @@ import { formatTimestamp } from "@/utils/format";
 function extractParameterRows(event: BrowserEvent): Array<{ key: string; value: string }> {
   const rows: Array<{ key: string; value: string }> = [];
   const p = event.parameters;
+  if (p.extraction) {
+    rows.push({ key: "Confirmed extraction fields", value: Object.entries(p.extraction.field_specs).map(([name, spec]) => `${name} (${spec.type}, ${spec.required ? "required" : "optional"})`).join(", ") });
+    rows.push({ key: "Observed collection", value: p.extraction.collection_selector });
+  }
+  if (event.structural_context) {
+    rows.push({ key: "Observed context", value: [event.structural_context.container_tag, event.structural_context.nearby_heading, event.structural_context.child_tags.join(", ")].filter(Boolean).join(" · ") });
+  }
   if (p.url) rows.push({ key: "url", value: p.url });
   if (p.value !== undefined && p.value !== null) {
     rows.push({ key: "value", value: p.value });

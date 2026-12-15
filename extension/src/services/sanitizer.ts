@@ -102,6 +102,8 @@ export function sanitizeUrl(rawUrl: string): string {
     });
     parsed.search = nextParams.toString();
     parsed.hash = "";
+    parsed.username = "";
+    parsed.password = "";
     return parsed.toString();
   } catch {
     return rawUrl;

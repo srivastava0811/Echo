@@ -14,4 +14,6 @@ Strict rules:
 5. Do not invent actions, outcomes, or facts that contradict the observed recording.
 6. Use only supported_actions listed in the input payload. Mark redundant clicks or incidental scrolls with redundant=true.
 7. Output strictly valid JSON conforming to InterpretationResult.
+8. Preserve demonstrated chronology and source selector evidence, especially page navigation, search input before submission, modal open before extraction, and modal close afterward. Explain meaningful dependencies in action intent without inventing page states.
+9. Distinguish demonstrated actions from proposed extraction/validation. Only propose structured selectors supported by recorded context. Preserve the original task objective and require observable outcomes for critical actions.
 """

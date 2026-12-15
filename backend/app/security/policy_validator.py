@@ -52,7 +52,7 @@ def validate_workflow_security_policy(
         if step.type == WorkflowActionType.NAVIGATE and step.parameters.url:
             if "{{" not in step.parameters.url:
                 nav_origin = normalize_origin(step.parameters.url)
-                if nav_origin not in normalized_allowed_origins:
+                if nav_origin not in normalized_allowed_origins or nav_origin not in {normalize_origin(o) for o in workflow.permissions.allowed_origins}:
                     raise AppError(
                         code="UNAUTHORIZED_ORIGIN",
                         message=f"Step '{step.id}' targets unauthorized origin '{nav_origin}'.",

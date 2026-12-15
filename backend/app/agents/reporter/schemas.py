@@ -28,6 +28,7 @@ class ReporterInput(BaseModel):
     recovery_attempts: list[RecoveryAttemptRecord] = Field(default_factory=list)
     comparison: SnapshotComparisonResult | None = None
     deterministic_summary_text: str = ""
+    deterministic_metrics: dict[str, int | float | dict[str, int]] = Field(default_factory=dict)
     errors: list[str] = Field(default_factory=list)
 
 

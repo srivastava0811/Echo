@@ -69,6 +69,14 @@ class MonitoringManager:
         self.event_manager = event_manager
         self.scheduler = scheduler
 
+    def reconcile_authorizations(self) -> None:
+        """Pause incompatible monitors before registering restart/catch-up jobs."""
+        for wid in {m.workflow_id for m in self.monitor_repo.list_all() if m.enabled}:
+            try:
+                self._require_approved_workflow(wid)
+            except AppError as exc:
+                self.invalidate_monitors_for_workflow(wid, exc.message)
+
     def _require_approved_workflow(self, workflow_id: str) -> WorkflowRecord:
         wf = self.workflow_repo.get_by_id(workflow_id)
         if wf is None:
@@ -465,6 +473,7 @@ class MonitoringManager:
                 trigger_type=trigger_type,
                 trigger_id=monitor.id,
                 reporting_policy=monitor.reporting_policy,
+                execution_policy=monitor.execution_policy,
                 post_execution_hook=_post_hook,
                 on_cleanup_hook=_cleanup_hook,
             )

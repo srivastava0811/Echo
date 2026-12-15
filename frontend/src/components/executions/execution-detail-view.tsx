@@ -425,13 +425,7 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
               {findingsCount}
             </span>
             <span className="mt-2 block text-[13px] text-ink-secondary">
-              {changesCount > 0
-                ? findingsCount === 1
-                  ? "New finding"
-                  : "New findings"
-                : findingsCount === 1
-                  ? "Key finding"
-                  : "Key findings"}
+              {findingsCount === 1 ? "Report finding" : "Report findings"}
             </span>
           </div>
 

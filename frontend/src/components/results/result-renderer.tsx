@@ -153,6 +153,8 @@ export function ResultRenderer({ output }: { output: ExtractedOutput }) {
       data-testid={`result-card-${output.output_id}`}
       className="space-y-3 rounded-panel border border-border bg-surface p-5"
     >
+      {!output.valid && <div role="alert" className="rounded-button border border-border p-3 text-[13px] text-status-error"><strong>Incomplete extraction</strong><p>{output.validation_error || "Required data could not be validated."}</p><p>Partial values are shown for inspection. This output cannot establish a monitoring baseline.</p></div>}
+      {output.valid && output.completeness === "empty" && <p className="text-[13px] text-ink-secondary">Validated empty collection: the collection container was visible.</p>}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">

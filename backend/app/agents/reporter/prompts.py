@@ -6,7 +6,7 @@ import json
 
 from app.agents.reporter.schemas import ReporterInput
 
-REPORTER_PROMPT_VERSION = "1.0.0"
+REPORTER_PROMPT_VERSION = "1.1.0"
 
 
 def build_reporter_system_prompt() -> str:
@@ -21,6 +21,7 @@ def build_reporter_system_prompt() -> str:
         "4. Every URL in `source_references` and `key_findings[].source_urls` MUST appear verbatim in the input `source_references`.\n"
         "5. If execution failed or was incomplete, accurately summarize `incomplete_work` without claiming success.\n"
         "6. Return strict JSON matching the output schema."
+        "7. Use deterministic_metrics and historical_comparison for counts, numeric differences, percentages, duration and recovery counts. Explain those calculations; never recompute from a truncated preview. Cite supporting_output_ids for every data finding."
     )
 
 
@@ -46,6 +47,7 @@ def build_reporter_user_prompt(payload: ReporterInput) -> str:
         "execution_status": payload.execution_status,
         "inputs": payload.sanitized_inputs,
         "duration_ms": payload.duration_ms,
+        "deterministic_metrics": payload.deterministic_metrics,
         "completed_steps": payload.completed_steps,
         "failed_step_id": payload.failed_step_id,
         "incomplete_work": payload.incomplete_work,

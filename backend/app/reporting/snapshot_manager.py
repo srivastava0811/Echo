@@ -35,10 +35,17 @@ def maybe_create_snapshot(
     """Persist a comparable ResultSnapshot only when execution completed and validated."""
     if record.status not in (ExecutionStatus.SUCCEEDED, ExecutionStatus.COMPLETED):
         return None
-    if record.validation_status not in (
-        OutcomeValidationStatus.ACTION_COMPLETED,
-        OutcomeValidationStatus.OUTCOME_VALIDATED,
-    ):
+    if not record.extracted_outputs or any(not out.valid or out.completeness not in {"complete", "empty"} for out in record.extracted_outputs):
+        return None
+    from app.reporting.snapshot_comparator import _extract_record_key
+    for out in record.extracted_outputs:
+        if isinstance(out.value, list) and out.value:
+            if not all(isinstance(item, dict) for item in out.value):
+                return None
+            identities = [_extract_record_key(item, out.identity_field) for item in out.value]
+            if any(key is None for key in identities) or len(set(identities)) != len(identities):
+                return None
+    if record.validation_status != OutcomeValidationStatus.OUTCOME_VALIDATED:
         return None
 
     input_fp = compute_input_fingerprint(record.sanitized_inputs)
@@ -57,7 +64,7 @@ def maybe_create_snapshot(
         input_fingerprint=input_fp,
         sanitized_inputs=dict(record.sanitized_inputs),
         created_at=datetime.now(timezone.utc),
-        output_schema_version="1.0.0",
+        output_schema_version="1.1.0",
         outputs=valid_outputs,
         sources=list(record.sources_checked),
         complete=True,

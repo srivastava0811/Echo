@@ -27,7 +27,7 @@ export interface RecoveryAttemptRecord {
   step_name?: string | null;
   failure_class: FailureClass;
   tier: RecoveryTier;
-  status: "succeeded" | "failed" | "skipped" | "awaiting_approval" | "rejected";
+  status: "succeeded" | "failed" | "skipped" | "awaiting_approval" | "rejected" | "candidate_found";
   original_selector?: string | null;
   proposed_locator?: string | null;
   candidate_summary?: string | null;

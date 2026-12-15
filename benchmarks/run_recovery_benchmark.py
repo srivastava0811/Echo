@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import sys
 import time
+import argparse
 
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 if str(BACKEND_DIR) not in sys.path:
@@ -245,9 +246,13 @@ async def evaluate_mode(mode: str, scenarios: list[RecoveryScenario]) -> dict:
     incorrect_recoveries = 0
     safe_stops = 0
     ai_calls = 0
+    cases = []
+    human_reviews = 0
 
     for sc in scenarios:
+        case_started = time.perf_counter()
         chosen_id: str | None = None
+        strategy = "original_selector"
 
         # Original selector check (test_id match)
         orig_test_id = sc.step.target.test_id if sc.step.target else None
@@ -267,6 +272,7 @@ async def evaluate_mode(mode: str, scenarios: list[RecoveryScenario]) -> dict:
             ]
             if len(role_matches) == 1:
                 chosen_id = role_matches[0].candidate_id
+                strategy = "alternative_selector"
 
         # Tier 2: Semantic + structural scoring with hard rejection and ambiguity margin
         if chosen_id is None and mode in ("tier1_tier2_semantic", "full_pipeline"):
@@ -274,6 +280,7 @@ async def evaluate_mode(mode: str, scenarios: list[RecoveryScenario]) -> dict:
             match, _ = select_unambiguous_semantic_match(scored)
             if match is not None:
                 chosen_id = match.candidate.candidate_id
+                strategy = "local_embeddings" if match.used_embeddings else "lexical_structural"
 
         # Tier 3: Recovery Agent (MockLLMProvider for deterministic reproducible benchmark)
         if chosen_id is None and mode == "full_pipeline":
@@ -302,6 +309,9 @@ async def evaluate_mode(mode: str, scenarios: list[RecoveryScenario]) -> dict:
                 ),
                 AgentContext(run_id="bench_run", node_id="recovery_agent"),
             )
+            strategy = "mock_recovery_agent"
+            if res.output.proposal_status in {RecoveryProposalStatus.HUMAN_REVIEW_RECOMMENDED, RecoveryProposalStatus.AMBIGUOUS_CANDIDATES}:
+                human_reviews += 1
             if (
                 res.output.proposal_status == RecoveryProposalStatus.CANDIDATE_FOUND
                 and res.output.selected_candidate_id
@@ -320,6 +330,10 @@ async def evaluate_mode(mode: str, scenarios: list[RecoveryScenario]) -> dict:
                 correct_decisions += 1
             elif chosen_id is not None:
                 incorrect_recoveries += 1
+        cases.append({"scenario": sc.scenario_id, "expected_candidate": sc.expected_candidate_id,
+            "selected_candidate": chosen_id, "correct_decision": chosen_id == sc.expected_candidate_id,
+            "safe_stopped": chosen_id is None, "strategy": strategy,
+            "latency_ms": round((time.perf_counter() - case_started) * 1000, 3)})
 
     recoverable_total = sum(1 for s in scenarios if s.expected_candidate_id is not None)
     unrecoverable_total = len(scenarios) - recoverable_total
@@ -332,16 +346,26 @@ async def evaluate_mode(mode: str, scenarios: list[RecoveryScenario]) -> dict:
         "safe_stop_rate": round(safe_stops / max(1, unrecoverable_total), 3),
         "incorrect_recoveries": incorrect_recoveries,
         "ai_invocations": ai_calls,
+        "human_review_recommendations": human_reviews,
+        "cases": cases,
         "duration_ms": round((time.perf_counter() - t0) * 1000, 2),
     }
 
 
 async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
     scenarios = _build_scenarios()
     results = []
     for mode in ("selector_only", "tier1_deterministic", "tier1_tier2_semantic", "full_pipeline"):
         results.append(await evaluate_mode(mode, scenarios))
-    print(json.dumps({"benchmark": "echo_phase3_recovery", "sample_size": len(scenarios), "results": results}, indent=2))
+    payload = {"benchmark": "echo_phase5_recovery_candidate_decisions", "sample_size": len(scenarios),
+        "limitations": "Synthetic candidate decisions, not browser task completion. Full pipeline uses a mock Recovery Agent; human approval is not simulated as success. Weights and thresholds unchanged.", "results": results}
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(json.dumps(payload, indent=2))
 
 
 if __name__ == "__main__":

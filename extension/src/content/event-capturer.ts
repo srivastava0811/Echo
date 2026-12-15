@@ -3,6 +3,7 @@ import { extractElementMetadata, findAssociatedLabel } from "../services/metadat
 import { isSensitiveOrUnrecognizedField, sanitizeText, sanitizeUrl } from "../services/sanitizer";
 import { generateSelectors } from "../services/selector-generator";
 import type { BrowserEvent, RecordedEventParameters } from "../types/recording";
+import { visible } from "./extraction-mode";
 
 export type CapturedEventPayload = Omit<BrowserEvent, "recording_id" | "sequence_number">;
 
@@ -28,6 +29,10 @@ export class BrowserEventCapturer {
   private lastRecordedScrollY = 0;
 
   constructor(private readonly onCapture: (event: CapturedEventPayload) => void) {}
+
+  captureExtraction(spec: NonNullable<RecordedEventParameters["extraction"]>): void {
+    this.emit("extract", null, { extraction: spec }, "Explicitly confirmed visible structured extraction");
+  }
 
   start(): void {
     if (this.active) return;
@@ -93,6 +98,7 @@ export class BrowserEventCapturer {
       selectors,
       parameters,
       semantic_context: sanitizeText(semanticContext, 300),
+      structural_context: element ? boundedContext(element) : null,
     });
   }
 
@@ -262,4 +268,14 @@ export class BrowserEventCapturer {
     const cleanUrl = sanitizeUrl(window.location.href);
     this.emit("navigate", null, { url: cleanUrl }, "Page navigation");
   };
+}
+
+export function boundedContext(element: Element): BrowserEvent["structural_context"] {
+  const container = element.closest("form, article, section, [role='dialog'], li") || element.parentElement;
+  if (!container || !visible(container)) return null;
+  const heading = Array.from(container.querySelectorAll("h1, h2, h3, legend")).find(visible);
+  return { container_tag: container.tagName.toLowerCase(),
+    container_selector: container.id && /^[a-zA-Z][a-zA-Z0-9_-]{0,100}$/.test(container.id) ? `#${container.id}` : null,
+    nearby_heading: heading ? sanitizeText((heading as HTMLElement).innerText, 160) : null,
+    child_tags: Array.from(container.children).filter(visible).slice(0, 20).map(e => e.tagName.toLowerCase()) };
 }

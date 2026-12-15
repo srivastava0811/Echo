@@ -7,7 +7,8 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from app.agents.workflow_builder.schemas import WorkflowBuilderDraft
-from app.schemas.action import ValidationCondition, ValidationConditionType
+from app.schemas.action import ActionParameters, ValidationCondition, ValidationConditionType, WorkflowActionType
+from app.schemas.variable import WorkflowOutputDefinition
 from app.schemas.execution import ExecutionSettings
 from app.schemas.permissions import PermissionPolicy
 from app.schemas.recording import RecordingSession
@@ -19,6 +20,8 @@ from app.schemas.workflow import (
     WorkflowDefinition,
     WorkflowStatus,
     WorkflowTarget,
+    WorkflowMetadata,
+    WorkflowStep,
 )
 
 
@@ -43,25 +46,55 @@ def assemble_trusted_workflow(
 
     # Ensure linear next_step pointers, enrich missing selectors, and downgrade selector-less element checks
     steps = list(draft.steps)
+    outputs = list(draft.outputs)
+    for event in session.events:
+        spec = event.parameters.extraction
+        if event.type.value != "extract" or spec is None:
+            continue
+        step = next((s for s in steps if event.id in s.source_event_ids), None)
+        if step is None:
+            # Explicit collection demonstration is executable evidence, not an AI proposal.
+            step = WorkflowStep(id=f"extract_{len(steps) + 1}", type="extract", name="Collect demonstrated records",
+                intent="Collect the visible fields explicitly selected during recording.", source_event_ids=[event.id])
+            sequence = {e.id: e.sequence_number for e in session.events}
+            insert_at = next((i for i, s in enumerate(steps) if s.source_event_ids and
+                min(sequence.get(e, 10**9) for e in s.source_event_ids) > event.sequence_number), len(steps))
+            steps.insert(insert_at, step)
+        step.type = WorkflowActionType.EXTRACT
+        step.target = None
+        key = step.parameters.output_key or f"records_{event.sequence_number}"
+        step.parameters = ActionParameters(output_key=key, collection_selector=spec.collection_selector,
+            collection_container=spec.collection_container, fields=spec.fields, field_specs=spec.field_specs,
+            collection_alternatives=spec.collection_alternatives,
+            collection_evidence="observed",
+            identity_field=spec.identity_field)
+        step.expected_outcomes = [ValidationCondition(type="output_present", expected=key)]
+        step.objective_critical = True
+        # The user explicitly demonstrated and confirmed this read-only action.
+        # Proposed extraction additions retain their separate review requirement.
+        step.requires_approval = False
+        if not any(o.id == key for o in outputs):
+            outputs.append(WorkflowOutputDefinition(id=key, name="Demonstrated records", type="array", source_step_id=step.id, fields=spec.fields))
     for idx, step in enumerate(steps):
         next_id = steps[idx + 1].id if idx + 1 < len(steps) else None
         step.next_step = next_id
+        if step.type.value == "extract" and not any(event_by_id.get(eid) and event_by_id[eid].parameters.extraction for eid in step.source_event_ids):
+            step.parameters.collection_evidence = "proposed"
+            for spec in step.parameters.field_specs.values():
+                spec.evidence = "proposed"
 
-        if step.expected_outcomes:
-            step.expected_outcomes = [
-                ValidationCondition(
-                    type=ValidationConditionType.RESULTS_UPDATED,
-                    expected=cond.expected,
-                    target_selector=None,
-                    timeout_ms=cond.timeout_ms,
-                )
-                if (
-                    cond.target_selector is None
-                    and cond.type in _SELECTOR_REQUIRED_CONDITIONS
-                )
-                else cond
-                for cond in step.expected_outcomes
-            ]
+        # Never replace a missing target with a generic content-change assertion.
+        if not step.expected_outcomes and step.type.value == "navigate":
+            step.expected_outcomes = [ValidationCondition(type="url_equals", expected=step.parameters.url)]
+        if not step.expected_outcomes and step.type.value == "fill" and step.target:
+            step.expected_outcomes = [ValidationCondition(type="element_value_equals",
+                expected=step.parameters.value, target_selector=step.target.selectors[0])]
+        if step.type.value == "fill" and step.target:
+            for condition in step.expected_outcomes:
+                if condition.type == ValidationConditionType.ELEMENT_VALUE_EQUALS:
+                    # The executed fill value and recorded input target uniquely define this check.
+                    condition.target_selector = condition.target_selector or step.target.selectors[0]
+                    condition.expected = step.parameters.value
 
         if step.source_event_ids:
             src_evt = event_by_id.get(step.source_event_ids[0])
@@ -117,9 +150,10 @@ def assemble_trusted_workflow(
         created_at=now,
         updated_at=now,
         source_recording_id=session.id,
+        metadata=WorkflowMetadata(recording_event_order=[e.id for e in session.events]),
         entry_step=steps[0].id,
         inputs=draft.inputs,
-        outputs=draft.outputs,
+        outputs=outputs,
         permissions=permissions,
         settings=ExecutionSettings(self_healing=True),
         recovery_policy=RecoveryPolicy(enabled=True),

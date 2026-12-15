@@ -213,7 +213,7 @@ async def test_gemini_provider_falls_back_on_503_server_error(monkeypatch) -> No
     calls: list[tuple[str, object]] = []
 
     class _FakeModels:
-        def generate_content(self, *, model: str, contents: str, config):
+        async def generate_content(self, *, model: str, contents: str, config):
             calls.append((model, getattr(config, "thinking_config", None)))
             if model == "gemini-3.5-flash":
                 raise genai_errors.ServerError(503, {"error": {"message": "overloaded"}}, None)
@@ -229,7 +229,7 @@ async def test_gemini_provider_falls_back_on_503_server_error(monkeypatch) -> No
             )()
 
     class _FakeClient:
-        models = _FakeModels()
+        aio = type("_Aio", (), {"models": _FakeModels()})()
 
     monkeypatch.setattr(gp, "_build_genai_client", lambda _key: _FakeClient())
 
@@ -271,7 +271,7 @@ async def test_gemini_provider_advances_past_404_model(monkeypatch) -> None:
     calls: list[str] = []
 
     class _FakeModels:
-        def generate_content(self, *, model: str, contents: str, config):
+        async def generate_content(self, *, model: str, contents: str, config):
             calls.append(model)
             if model in ("gemini-3.5-flash", "gemini-2.5-flash"):
                 raise genai_errors.ClientError(404, {"error": {"message": "not found"}}, None)
@@ -287,7 +287,7 @@ async def test_gemini_provider_advances_past_404_model(monkeypatch) -> None:
             )()
 
     class _FakeClient:
-        models = _FakeModels()
+        aio = type("_Aio", (), {"models": _FakeModels()})()
 
     monkeypatch.setattr(gp, "_build_genai_client", lambda _key: _FakeClient())
 

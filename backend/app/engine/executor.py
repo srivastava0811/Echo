@@ -147,6 +147,10 @@ class WorkflowExecutor:
 
         try:
             for idx, step in enumerate(steps):
+                # Resolve assertions as well as action values; never mutate approved definitions.
+                step = step.model_copy(deep=True)
+                for condition in [*step.preconditions, *step.expected_outcomes]:
+                    condition.expected = VariableResolver.resolve_string(condition.expected, sanitized_inputs, runtime_vars)
                 if self.run_control.is_cancelled(execution_id):
                     raise asyncio.CancelledError()
 
@@ -207,10 +211,19 @@ class WorkflowExecutor:
                     )
 
                     try:
+                        if step.preconditions:
+                            pre_status, pre_outcomes = await validate_step_outcomes(session.page,
+                                step.preconditions, extracted_outputs=extracted_outputs)
+                            if pre_status != OutcomeValidationStatus.OUTCOME_VALIDATED:
+                                raise AppError(code="PRECONDITION_FAILED", message="; ".join(
+                                    o.details or o.condition_type for o in pre_outcomes if not o.passed), status_code=422)
                         handler = self.action_registry.get_handler(step.type)
                         handler_res = await handler(ctx)
                         selector_used = handler_res.selector_used
                         baseline_page_text = ctx.baseline_page_text
+                        if handler_res.validation_passed is True:
+                            step_val_status = OutcomeValidationStatus.OUTCOME_VALIDATED
+                            overall_validation = OutcomeValidationStatus.OUTCOME_VALIDATED
 
                         if handler_res.extracted_output is not None:
                             out_rec = handler_res.extracted_output
@@ -227,6 +240,14 @@ class WorkflowExecutor:
                                     "valid": out_rec.valid,
                                 },
                             )
+                            if not out_rec.valid:
+                                raise AppError(code="EXTRACTION_INCOMPLETE", message=out_rec.validation_error or "Incomplete extraction", status_code=422)
+                            step_val_status = OutcomeValidationStatus.OUTCOME_VALIDATED
+                            overall_validation = OutcomeValidationStatus.OUTCOME_VALIDATED
+                            if out_rec.repairs and self.recovery_manager:
+                                await self.recovery_manager.persist_extraction_repairs(
+                                    workflow=workflow, step=step, output=out_rec, run_id=run_id, execution_id=execution_id)
+                                recovery_tier_used = 1
 
                         # Validate step expected outcomes if defined
                         if step.expected_outcomes:
@@ -307,6 +328,7 @@ class WorkflowExecutor:
                             if rec_res.cancelled_by_user:
                                 raise asyncio.CancelledError()
                             if rec_res.recovered and rec_res.locator is not None:
+                                recovered_validated = False
                                 try:
                                     rec_ctx = ActionExecutionContext(
                                         execution_id=execution_id,
@@ -342,9 +364,20 @@ class WorkflowExecutor:
                                             last_error = "Recovered action failed expected outcome validation."
                                             break
 
+                                    elif handler_res.validation_passed is True:
+                                        step_val_status = OutcomeValidationStatus.OUTCOME_VALIDATED
+                                    else:
+                                        # Interactability is insufficient evidence of recovered intent.
+                                        step_val_status = OutcomeValidationStatus.OUTCOME_UNCERTAIN
+                                        last_error = "Recovered action has no independent outcome check; stopped for review."
+                                        succeeded_attempt = attempt
+                                        break
+
                                     succeeded_attempt = attempt
                                     recovery_tier_used = rec_res.tier_used
                                     active_recovery_res = rec_res
+                                    recovered_validated = True
+                                    overall_validation = OutcomeValidationStatus.OUTCOME_VALIDATED
                                     self.recovery_manager.persist_verified_repair(
                                         workflow=workflow,
                                         step=step,
@@ -355,13 +388,16 @@ class WorkflowExecutor:
                                     )
                                 except Exception as rec_exc:
                                     last_error = f"Recovered execution failed: {str(rec_exc)[:300]}"
+                                finally:
+                                    await self.recovery_manager.finalize_recovery_outcome(
+                                        execution_id=execution_id, run_id=run_id, step=step, validated=recovered_validated)
                             else:
                                 last_error = rec_res.explanation or last_error
                     except AppError as ae:
                         last_error = ae.message
                         last_failure_cat = ae.code.lower()
                         # Permission/security/non-repeatable errors never retry
-                        if ae.status_code == 403 or attempt >= max_attempts:
+                        if ae.status_code == 403 or ae.code in {"PRECONDITION_FAILED", "EXTRACTION_INCOMPLETE", "OUTCOME_VALIDATION_FAILED"} or attempt >= max_attempts:
                             break
                         await asyncio.sleep(0.3)
                     except asyncio.CancelledError:
@@ -509,6 +545,17 @@ class WorkflowExecutor:
                     },
                 )
 
+            missing_outputs = [o.id for o in workflow.outputs if o.id not in extracted_outputs or not extracted_outputs[o.id].valid]
+            last_browser_action = next((s for s in reversed(steps) if s.type.value in {"click", "submit", "fill", "select", "navigate", "extract", "validate"}), None)
+            uncertain_objective = not workflow.outputs and (
+                overall_validation != OutcomeValidationStatus.OUTCOME_VALIDATED or (
+                    last_browser_action and last_browser_action.type.value in {"click", "submit"} and not last_browser_action.expected_outcomes))
+            if missing_outputs or uncertain_objective:
+                return ExecutionOutcome(status=ExecutionStatus.OUTCOME_UNCERTAIN,
+                    validation_status=OutcomeValidationStatus.OUTCOME_UNCERTAIN,
+                    step_results=step_results, extracted_outputs=list(extracted_outputs.values()),
+                    sources_checked=sources_checked, completed_step_count=completed_steps,
+                    error_summary=("Required outputs missing or incomplete: " + ", ".join(missing_outputs)) if missing_outputs else "Actions completed, but the workflow objective has no independent result check.")
             return ExecutionOutcome(
                 status=ExecutionStatus.COMPLETED,
                 validation_status=overall_validation,

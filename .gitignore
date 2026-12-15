@@ -55,6 +55,8 @@ htmlcov/
 .coverage
 playwright-report/
 test-results/
+artifacts/
+extension/.harness/
 
 # OS & editor files
 .DS_Store

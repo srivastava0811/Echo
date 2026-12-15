@@ -171,6 +171,13 @@ class SQLiteRecoveryRepository(_SQLiteMixin):
             for row in rows
         ]
 
+    def finalize_candidate_attempts(self, execution_id: str, step_id: str, validated: bool) -> None:
+        """Candidate availability becomes recovery success only after outcome validation."""
+        with self._connect() as conn:
+            conn.execute("UPDATE recovery_attempts SET status = ?, validation_passed = ? WHERE execution_id = ? AND step_id = ? AND status = 'candidate_found'",
+                ("succeeded" if validated else "failed", int(validated), execution_id, step_id))
+            conn.commit()
+
     def save_verified_repair(self, repair: VerifiedRepairRecord) -> VerifiedRepairRecord:
         with self._connect() as conn:
             conn.execute(

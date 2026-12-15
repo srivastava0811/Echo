@@ -329,13 +329,12 @@ export function AgentExecutionCanvas({
       (inferredMode === "execution" || inferredMode === "monitoring") &&
       events.some(
         (e) =>
-          e.event_type.startsWith("recovery.") ||
           RECOVERY_BRANCH_NODES.some((r) => r.id === e.node_id)
       );
     if (!hasRecovery) return [];
 
     if (viewMode === "simplified") {
-      return SIMPLIFIED_RECOVERY_BRANCH_STAGES.map((stage) => {
+      return SIMPLIFIED_RECOVERY_BRANCH_STAGES.filter(stage => stage.nodeIds.some(id => (eventsByRawNode[id]?.length ?? 0) > 0)).map((stage) => {
         const mergedEvents = stage.nodeIds
           .flatMap((id) => eventsByRawNode[id] ?? [])
           .sort((a, b) => a.sequence_number - b.sequence_number);
@@ -345,7 +344,9 @@ export function AgentExecutionCanvas({
         const status = aggregateStageStatus(childStatuses, isRunTerminal);
         const totalDuration = mergedEvents.reduce((sum, evt) => sum + (evt.duration_ms ?? 0), 0);
         return {
-          spec: stage as PipelineNodeDefinition,
+          spec: (stage.id === "stage_rec_find" && !(eventsByRawNode.recovery_agent?.length)
+            ? { ...stage, kind: "validation", role: "Check recorded and semantic evidence" }
+            : stage) as PipelineNodeDefinition,
           events: mergedEvents,
           status,
           durationMs: totalDuration > 0 ? totalDuration : null,

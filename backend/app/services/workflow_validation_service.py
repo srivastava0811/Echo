@@ -5,6 +5,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.schemas.workflow import WorkflowDefinition, WorkflowValidationResult
+from app.services.workflow_compiler import compile_workflow
 
 
 def validate_workflow_payload(raw_payload: Any) -> WorkflowValidationResult:
@@ -31,17 +32,10 @@ def validate_workflow_payload(raw_payload: Any) -> WorkflowValidationResult:
             else None,
         )
 
-    warnings: list[str] = []
+    _, result = compile_workflow(workflow)
     if not workflow.permissions.require_consequential_action_approval:
-        warnings.append(
+        result.warnings.append(
             "require_consequential_action_approval is disabled; consequential steps will not pause for approval."
         )
 
-    return WorkflowValidationResult(
-        valid=True,
-        errors=[],
-        warnings=warnings,
-        workflow_id=workflow.id,
-        step_count=len(workflow.steps),
-        input_count=len(workflow.inputs),
-    )
+    return result

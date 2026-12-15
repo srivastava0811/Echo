@@ -1,0 +1,63 @@
+{
+  "backend": {
+    "tests": "73",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "time": "14.058"
+  },
+  "frontend": {
+    "numTotalTests": 29,
+    "numPassedTests": 29,
+    "numFailedTests": 0,
+    "success": true
+  },
+  "extension": {
+    "numTotalTests": 14,
+    "numPassedTests": 14,
+    "numFailedTests": 0,
+    "success": true
+  },
+  "checks": {
+    "frontend_typecheck": "passed",
+    "extension_typecheck": "passed",
+    "frontend_production_build": "passed",
+    "extension_build": "passed",
+    "python_compileall": "passed",
+    "shared_schema_generation": "passed",
+    "startup_powershell_parser": "passed",
+    "git_diff_check": "passed"
+  },
+  "visual_smoke": {
+    "checks": [
+      "editor_validates_dark",
+      "results_and_trace_dark",
+      "editor_validates_light",
+      "results_and_trace_light",
+      "actual_readiness_probe",
+      {
+        "mobile_document_width": {
+          "scroll": 390,
+          "viewport": 390
+        }
+      },
+      "actual_website_mutation_control"
+    ],
+    "page_errors": [],
+    "screenshots": [
+      "canvas-dark.png",
+      "canvas-light.png",
+      "demo-control.png",
+      "editor-dark.png",
+      "editor-light.png",
+      "notifications.png",
+      "readiness.png",
+      "results-dark.png",
+      "results-light.png",
+      "review-dark.png",
+      "review-light.png",
+      "review-mobile.png"
+    ],
+    "reduced_motion": true
+  }
+}

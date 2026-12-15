@@ -4,6 +4,11 @@
       "additionalProperties": false,
       "description": "Strictly typed parameters for workflow step actions.",
       "properties": {
+        "allow_empty": {
+          "default": false,
+          "title": "Allow Empty",
+          "type": "boolean"
+        },
         "attribute": {
           "anyOf": [
             {
@@ -45,6 +50,38 @@
           ],
           "default": null,
           "title": "Checked"
+        },
+        "collection_alternatives": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Collection Alternatives",
+          "type": "array"
+        },
+        "collection_container": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collection Container"
+        },
+        "collection_evidence": {
+          "default": "proposed",
+          "enum": [
+            "observed",
+            "proposed"
+          ],
+          "title": "Collection Evidence",
+          "type": "string"
         },
         "collection_selector": {
           "anyOf": [
@@ -88,6 +125,19 @@
           "default": null,
           "title": "Direction"
         },
+        "empty_state_selector": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Empty State Selector"
+        },
         "expected": {
           "anyOf": [
             {
@@ -100,6 +150,14 @@
           ],
           "default": null,
           "title": "Expected"
+        },
+        "field_specs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ExtractionField"
+          },
+          "maxProperties": 20,
+          "title": "Field Specs",
+          "type": "object"
         },
         "fields": {
           "anyOf": [
@@ -116,6 +174,19 @@
           ],
           "default": null,
           "title": "Fields"
+        },
+        "identity_field": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity Field"
         },
         "max_items": {
           "anyOf": [
@@ -349,6 +420,91 @@
       "title": "ExecutionSettings",
       "type": "object"
     },
+    "ExtractionField": {
+      "additionalProperties": false,
+      "description": "Optional typed contract; selectors in fields remain backward compatible.",
+      "properties": {
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        },
+        "evidence": {
+          "default": "proposed",
+          "enum": [
+            "observed",
+            "proposed"
+          ],
+          "title": "Evidence",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "selector_alternatives": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Selector Alternatives",
+          "type": "array"
+        },
+        "type": {
+          "default": "text",
+          "enum": [
+            "text",
+            "integer",
+            "number",
+            "currency",
+            "boolean",
+            "url",
+            "date"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 30,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        }
+      },
+      "title": "ExtractionField",
+      "type": "object"
+    },
     "MonitoringPreferences": {
       "additionalProperties": false,
       "description": "Future snapshot comparison & change detection preferences (disabled by default).",
@@ -460,7 +616,7 @@
           "type": "boolean"
         },
         "allow_tier3_agent": {
-          "default": false,
+          "default": true,
           "title": "Allow Tier3 Agent",
           "type": "boolean"
         },
@@ -481,7 +637,7 @@
           "default": "fail"
         },
         "max_attempts": {
-          "default": 2,
+          "default": 3,
           "maximum": 5,
           "minimum": 0,
           "title": "Max Attempts",
@@ -879,6 +1035,14 @@
           "default": null,
           "title": "Created At"
         },
+        "recording_event_order": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5000,
+          "title": "Recording Event Order",
+          "type": "array"
+        },
         "source_recording_id": {
           "anyOf": [
             {
@@ -1000,6 +1164,14 @@
       "additionalProperties": false,
       "description": "Single deterministic step in an Echo workflow.",
       "properties": {
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "title": "Depends On",
+          "type": "array"
+        },
         "expected_outcomes": {
           "items": {
             "$ref": "#/$defs/ValidationCondition"
@@ -1038,8 +1210,21 @@
           "default": null,
           "title": "Next Step"
         },
+        "objective_critical": {
+          "default": false,
+          "title": "Objective Critical",
+          "type": "boolean"
+        },
         "parameters": {
           "$ref": "#/$defs/ActionParameters"
+        },
+        "preconditions": {
+          "items": {
+            "$ref": "#/$defs/ValidationCondition"
+          },
+          "maxItems": 10,
+          "title": "Preconditions",
+          "type": "array"
         },
         "recovery_policy": {
           "anyOf": [

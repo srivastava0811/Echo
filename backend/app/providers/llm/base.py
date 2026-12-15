@@ -58,6 +58,8 @@ class LLMResponse(BaseModel, Generic[OutputT]):
     estimated_cost_usd: float = Field(default=0.0, ge=0.0)
     cost_is_estimated: bool = True
     attempts: int = Field(default=1, ge=1)
+    attempted_models: list[str] = Field(default_factory=list)
+    fallback_failures: list[dict[str, str]] = Field(default_factory=list)
 
 
 # Conservative Gemini Flash-class reference rates ($ per 1M tokens) for estimation only.

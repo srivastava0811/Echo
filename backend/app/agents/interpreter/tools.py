@@ -34,6 +34,7 @@ def build_interpreter_input_dict(session: RecordingSession) -> dict[str, Any]:
                 "selectors": [s.model_dump(mode="json") for s in evt.selectors[:4]],
                 "parameters": evt.parameters.model_dump(mode="json", exclude_none=True),
                 "semantic_context": evt.semantic_context,
+                "structural_context": evt.structural_context.model_dump(mode="json") if evt.structural_context else None,
             }
         )
 

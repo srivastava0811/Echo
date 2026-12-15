@@ -5,9 +5,14 @@ import type {
   WorkflowListResponse,
   WorkflowPatchRequest,
   WorkflowRecord,
+  WorkflowDefinition,
+  WorkflowValidationResult,
 } from "@/types/workflow";
 
 export const workflowsService = {
+  validate(definition: WorkflowDefinition): Promise<WorkflowValidationResult> {
+    return apiRequest<WorkflowValidationResult>("/workflows/validate", { method: "POST", body: JSON.stringify(definition) });
+  },
   startGeneration(recordingId: string): Promise<GenerationStartResponse> {
     return apiRequest<GenerationStartResponse>(
       `/recordings/${encodeURIComponent(recordingId)}/generate`,

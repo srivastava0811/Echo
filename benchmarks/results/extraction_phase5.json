@@ -1,0 +1,332 @@
+{
+  "benchmark": "echo_phase5_real_dom_extraction",
+  "sample_size": 11,
+  "cases": [
+    {
+      "scenario": "original",
+      "expected_valid": true,
+      "actual_valid": true,
+      "correct_decision": true,
+      "completeness": "complete",
+      "normalized_records_correct": 1,
+      "validated_record_count": 1,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [],
+      "latency_ms": 57.06
+    },
+    {
+      "scenario": "field_renamed",
+      "expected_valid": true,
+      "actual_valid": true,
+      "correct_decision": true,
+      "completeness": "complete",
+      "normalized_records_correct": 1,
+      "validated_record_count": 1,
+      "validated_repair_count": 1,
+      "candidate_repair_count": 1,
+      "errors": [],
+      "latency_ms": 35.567
+    },
+    {
+      "scenario": "optional_missing",
+      "expected_valid": true,
+      "actual_valid": true,
+      "correct_decision": true,
+      "completeness": "complete",
+      "normalized_records_correct": 1,
+      "validated_record_count": 1,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [],
+      "latency_ms": 18.907
+    },
+    {
+      "scenario": "required_missing",
+      "expected_valid": false,
+      "actual_valid": false,
+      "correct_decision": true,
+      "completeness": "partial",
+      "normalized_records_correct": 0,
+      "validated_record_count": 0,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [
+        "Record 1, price: missing, hidden or ambiguous field."
+      ],
+      "latency_ms": 17.357
+    },
+    {
+      "scenario": "ambiguous_replacement",
+      "expected_valid": false,
+      "actual_valid": false,
+      "correct_decision": true,
+      "completeness": "partial",
+      "normalized_records_correct": 0,
+      "validated_record_count": 0,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 1,
+      "errors": [
+        "Record 2, price: ambiguous observed replacements.",
+        "Record 2, price: missing, hidden or ambiguous field."
+      ],
+      "latency_ms": 43.136
+    },
+    {
+      "scenario": "valid_empty",
+      "expected_valid": true,
+      "actual_valid": true,
+      "correct_decision": true,
+      "completeness": "empty",
+      "normalized_records_correct": 0,
+      "validated_record_count": 0,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [],
+      "latency_ms": 4.852
+    },
+    {
+      "scenario": "broken_collection",
+      "expected_valid": false,
+      "actual_valid": false,
+      "correct_decision": true,
+      "completeness": "missing_container",
+      "normalized_records_correct": 0,
+      "validated_record_count": 0,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [
+        "Collection selector found no records; no verified empty collection."
+      ],
+      "latency_ms": 1.013
+    },
+    {
+      "scenario": "invalid_type",
+      "expected_valid": false,
+      "actual_valid": false,
+      "correct_decision": true,
+      "completeness": "partial",
+      "normalized_records_correct": 0,
+      "validated_record_count": 0,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [
+        "Record 1, price: missing or incompatible currency."
+      ],
+      "latency_ms": 20.55
+    },
+    {
+      "scenario": "wrong_currency",
+      "expected_valid": false,
+      "actual_valid": false,
+      "correct_decision": true,
+      "completeness": "partial",
+      "normalized_records_correct": 0,
+      "validated_record_count": 0,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [
+        "Record 1, price: missing or incompatible currency."
+      ],
+      "latency_ms": 19.78
+    },
+    {
+      "scenario": "duplicate_identity",
+      "expected_valid": false,
+      "actual_valid": false,
+      "correct_decision": true,
+      "completeness": "partial",
+      "normalized_records_correct": 0,
+      "validated_record_count": 0,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [
+        "Stable record identities are missing or duplicated."
+      ],
+      "latency_ms": 40.763
+    },
+    {
+      "scenario": "hidden_required",
+      "expected_valid": false,
+      "actual_valid": false,
+      "correct_decision": true,
+      "completeness": "partial",
+      "normalized_records_correct": 0,
+      "validated_record_count": 0,
+      "validated_repair_count": 0,
+      "candidate_repair_count": 0,
+      "errors": [
+        "Record 1, price: missing, hidden or ambiguous field."
+      ],
+      "latency_ms": 16.021
+    }
+  ],
+  "correct_validation_decisions": 11,
+  "incorrect_acceptances": 0,
+  "safe_failure_detections": 7,
+  "required_field_and_type_accuracy_on_validated_records": {
+    "correct": 3,
+    "total": 3
+  },
+  "limitations": "Eleven controlled regression fixtures, same cases as extraction tests. Not an independent generalization dataset. No AI invoked.",
+  "baseline": {
+    "benchmark": "echo_phase5_real_dom_extraction",
+    "sample_size": 11,
+    "cases": [
+      {
+        "scenario": "original",
+        "expected_valid": true,
+        "actual_valid": true,
+        "correct_decision": true,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 1,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 31.228
+      },
+      {
+        "scenario": "field_renamed",
+        "expected_valid": true,
+        "actual_valid": true,
+        "correct_decision": true,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 1,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 7.68
+      },
+      {
+        "scenario": "optional_missing",
+        "expected_valid": true,
+        "actual_valid": true,
+        "correct_decision": true,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 1,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 6.245
+      },
+      {
+        "scenario": "required_missing",
+        "expected_valid": false,
+        "actual_valid": true,
+        "correct_decision": false,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 1,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 6.408
+      },
+      {
+        "scenario": "ambiguous_replacement",
+        "expected_valid": false,
+        "actual_valid": true,
+        "correct_decision": false,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 2,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 10.994
+      },
+      {
+        "scenario": "valid_empty",
+        "expected_valid": true,
+        "actual_valid": true,
+        "correct_decision": true,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 0,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 0.905
+      },
+      {
+        "scenario": "broken_collection",
+        "expected_valid": false,
+        "actual_valid": true,
+        "correct_decision": false,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 0,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 0.847
+      },
+      {
+        "scenario": "invalid_type",
+        "expected_valid": false,
+        "actual_valid": true,
+        "correct_decision": false,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 1,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 7.854
+      },
+      {
+        "scenario": "wrong_currency",
+        "expected_valid": false,
+        "actual_valid": true,
+        "correct_decision": false,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 1,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 8.031
+      },
+      {
+        "scenario": "duplicate_identity",
+        "expected_valid": false,
+        "actual_valid": true,
+        "correct_decision": false,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 2,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 12.232
+      },
+      {
+        "scenario": "hidden_required",
+        "expected_valid": false,
+        "actual_valid": true,
+        "correct_decision": false,
+        "completeness": "complete",
+        "normalized_records_correct": 0,
+        "validated_record_count": 1,
+        "validated_repair_count": 0,
+        "candidate_repair_count": 0,
+        "errors": [],
+        "latency_ms": 7.021
+      }
+    ],
+    "correct_validation_decisions": 4,
+    "incorrect_acceptances": 7,
+    "safe_failure_detections": 0,
+    "required_field_and_type_accuracy_on_validated_records": {
+      "correct": 0,
+      "total": 11
+    },
+    "limitations": "Eleven controlled regression fixtures, same cases as extraction tests. Not an independent generalization dataset. No AI invoked.",
+    "label": "Original extractor with Phase 5 validation requirements; typed metadata was not supported originally."
+  },
+  "baseline_ref": "e01b7576106ae2c12dbbc54e29e0e94434bbaf2f",
+  "baseline_source_sha256": "2fc9145cf2b1811fd95316051af6f30a2b55e476ebd7e0ff56d2147742bc6b8f"
+}

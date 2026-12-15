@@ -111,6 +111,9 @@ class WorkflowStep(BaseModel):
     requires_approval: bool = False
     repeatable: bool = True
     source_event_ids: list[str] = Field(default_factory=list, max_length=20)
+    depends_on: list[str] = Field(default_factory=list, max_length=25)
+    preconditions: list[ValidationCondition] = Field(default_factory=list, max_length=10)
+    objective_critical: bool = False
     next_step: str | None = Field(default=None, max_length=64)
 
 
@@ -123,6 +126,7 @@ class WorkflowMetadata(BaseModel):
     updated_at: datetime | None = None
     source_recording_id: str | None = Field(default=None, max_length=120)
     author: str | None = Field(default=None, max_length=120)
+    recording_event_order: list[str] = Field(default_factory=list, max_length=5000)
 
 
 class WorkflowDefinition(BaseModel):
@@ -314,7 +318,7 @@ class WorkflowDefinition(BaseModel):
             step.parameters.option_label,
             step.parameters.expected,
         ]
-        for cond in step.expected_outcomes:
+        for cond in [*step.preconditions, *step.expected_outcomes]:
             string_fields.append(cond.expected)
 
         for raw in string_fields:
@@ -334,6 +338,15 @@ class WorkflowDefinition(BaseModel):
                     )
 
 
+class CompilerDiagnostic(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    category: str
+    severity: Literal["error", "warning", "info"]
+    message: str
+    step_id: str | None = None
+    evidence: list[str] = Field(default_factory=list)
+
+
 class WorkflowValidationResult(BaseModel):
     """Response payload for POST /api/v1/workflows/validate."""
 
@@ -342,6 +355,7 @@ class WorkflowValidationResult(BaseModel):
     valid: bool
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    diagnostics: list[CompilerDiagnostic] = Field(default_factory=list)
     workflow_id: str | None = None
     step_count: int = Field(default=0, ge=0)
     input_count: int = Field(default=0, ge=0)

@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 import time
+import asyncio
 from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -39,6 +40,8 @@ class AgentExecutionMetadata(BaseModel):
     estimated_cost_usd: float = Field(default=0.0, ge=0.0)
     cost_is_estimated: bool = True
     attempts: int = Field(default=1, ge=1)
+    attempted_models: list[str] = Field(default_factory=list)
+    fallback_failures: list[dict[str, str]] = Field(default_factory=list)
 
 
 class AgentResult(BaseModel, Generic[OutputT]):
@@ -144,6 +147,9 @@ class BaseEchoAgent(ABC, Generic[InputT, OutputT]):
         total_out_tokens = 0
         total_cost = 0.0
         has_token_counts = False
+        total_provider_attempts = 0
+        attempted_models = []
+        fallback_failures = []
         used_model = self.model or getattr(self.provider, "default_model", "gemini-2.5-flash")
 
         # Up to 1 bounded correction attempt if domain validation fails after schema parse.
@@ -164,7 +170,13 @@ class BaseEchoAgent(ABC, Generic[InputT, OutputT]):
                 )
 
             try:
-                llm_resp = await self.provider.generate_structured(
+                remaining = self.timeout_seconds - (time.perf_counter() - started)
+                from app.engine.execution_budget import current_budget
+                if current_budget.get():
+                    remaining = min(remaining, current_budget.get().remaining_seconds)
+                if remaining <= 0:
+                    raise LLMProviderError("AI_TIMEOUT", "Overall agent time budget exhausted.", retryable=False, status_code=504)
+                llm_resp = await asyncio.wait_for(self.provider.generate_structured(
                     LLMRequest(
                         system_prompt=system_prompt,
                         user_prompt=prompt,
@@ -175,7 +187,10 @@ class BaseEchoAgent(ABC, Generic[InputT, OutputT]):
                         timeout_seconds=self.timeout_seconds,
                         max_retries=self.max_retries,
                     )
-                )
+                ), timeout=remaining)
+                total_provider_attempts += llm_resp.attempts
+                attempted_models.extend(llm_resp.attempted_models or [llm_resp.model])
+                fallback_failures.extend(llm_resp.fallback_failures)
                 used_model = llm_resp.model
                 if llm_resp.input_tokens is not None or llm_resp.output_tokens is not None:
                     has_token_counts = True
@@ -198,7 +213,9 @@ class BaseEchoAgent(ABC, Generic[InputT, OutputT]):
                     output_tokens=total_out_tokens if has_token_counts else None,
                     estimated_cost_usd=round(total_cost, 8),
                     cost_is_estimated=True,
-                    attempts=correction_attempt,
+                    attempts=total_provider_attempts,
+                    attempted_models=attempted_models,
+                    fallback_failures=fallback_failures,
                 )
 
                 await context.emit(
@@ -215,7 +232,9 @@ class BaseEchoAgent(ABC, Generic[InputT, OutputT]):
                         "output_tokens": meta.output_tokens,
                         "estimated_cost_usd": meta.estimated_cost_usd,
                         "cost_is_estimated": True,
-                        "attempts": correction_attempt,
+                        "attempts": total_provider_attempts,
+                        "attempted_models": attempted_models,
+                        "fallback_failures": fallback_failures,
                         "output_summary": self.summarize_output(domain_output),
                     },
                 )
@@ -227,8 +246,11 @@ class BaseEchoAgent(ABC, Generic[InputT, OutputT]):
                     break
             except LLMProviderError as exc:
                 last_error = exc.message
-                if not exc.retryable or correction_attempt >= 2:
-                    break
+                # Provider already owns bounded fallback/retries. Only domain errors get correction.
+                break
+            except asyncio.TimeoutError:
+                last_error = "Overall agent time budget exhausted."
+                break
 
         duration_ms = max(1, int((time.perf_counter() - started) * 1000))
         await context.emit(

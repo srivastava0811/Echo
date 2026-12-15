@@ -1,5 +1,7 @@
-(function () {
+(async function () {
   const products = window.ECHO_DEMO_PRODUCTS || [];
+  const lab = await fetch("/api/lab/state").then(r => r.json()).catch(() => ({ priceDelta: 0 }));
+  for (const item of products) item.price = Math.max(1, item.price + lab.priceDelta);
 
   const form = document.getElementById("catalog-search-form");
   const searchInput = document.getElementById("product-search");

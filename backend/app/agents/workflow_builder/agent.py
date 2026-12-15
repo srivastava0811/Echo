@@ -93,7 +93,7 @@ class WorkflowBuilderAgent(BaseEchoAgent[WorkflowBuilderInput, WorkflowBuilderDr
                 raise ValueError(
                     f"Step '{step.id}' of type '{step.type.value}' requires target metadata and selectors."
                 )
-            if step.type.value == "validate" and step.parameters.condition is None:
+            if step.type.value == "validate" and step.parameters.condition is None and not step.expected_outcomes:
                 raise ValueError(
                     f"Validate step '{step.id}' requires parameters.condition."
                 )

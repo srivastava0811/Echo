@@ -13,23 +13,13 @@ from app.schemas.monitor import (
     MonitoringConditionType,
 )
 from app.schemas.report import SnapshotComparisonResult
+from app.reporting.output_normalizer import parse_numeric_value, unit_token
 
 _NUM_RE = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?")
 
 
 def _parse_numeric(value: Any) -> float | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str):
-        match = _NUM_RE.search(value.strip())
-        if match:
-            try:
-                return float(match.group(0).replace(",", ""))
-            except ValueError:
-                return None
-    return None
+    return parse_numeric_value(value)
 
 
 def _extract_unit_token(value: Any) -> str | None:
@@ -64,13 +54,15 @@ def _find_field_values(
         if isinstance(val, dict):
             for k, v in val.items():
                 if k.strip().lower() == target_field and v is not None:
-                    values.append(v)
+                    meta = out.field_metadata.get(k, {})
+                    values.append((v, meta.get("currency") or meta.get("unit") or unit_token(v)))
         elif isinstance(val, list):
             for item in val:
                 if isinstance(item, dict):
                     for k, v in item.items():
                         if k.strip().lower() == target_field and v is not None:
-                            values.append(v)
+                            meta = out.field_metadata.get(k, {})
+                            values.append((v, meta.get("currency") or meta.get("unit") or unit_token(v)))
     return values
 
 
@@ -156,6 +148,12 @@ def evaluate_monitoring_conditions(
             monitor_repo.save_condition_state(
                 monitor_id, cond.id, matched=matched, observed_value=record.status.value
             )
+            continue
+
+        if record.status not in (ExecutionStatus.COMPLETED, ExecutionStatus.SUCCEEDED) or any(
+                not out.valid or out.completeness not in {"complete", "empty"} for out in record.extracted_outputs):
+            results.append(ConditionEvaluationResult(condition_id=cond.id, condition_type=ctype, matched=False,
+                explanation="Data conditions require a complete validated execution.", skipped_reason="incomplete_execution"))
             continue
 
         if ctype == MonitoringConditionType.ANY_MEANINGFUL_CHANGE:
@@ -296,6 +294,12 @@ def evaluate_monitoring_conditions(
             continue
 
         if ctype == MonitoringConditionType.NUMERIC_CHANGED_BY:
+            if cond.currency_or_unit:
+                units = [unit for _, unit in _find_field_values(record.extracted_outputs, output_id=cond.output_id, field_name=cond.field_name or "")]
+                if not units or any(not unit or unit.upper() != cond.currency_or_unit.upper() for unit in units):
+                    results.append(ConditionEvaluationResult(condition_id=cond.id, condition_type=ctype, matched=False,
+                        explanation="Numeric delta skipped because units or currencies are incompatible or unknown.", skipped_reason="incompatible_unit"))
+                    continue
             if comparison is None or not comparison.compatible or not cond.field_name or cond.threshold_value is None:
                 results.append(
                     ConditionEvaluationResult(
@@ -361,9 +365,8 @@ def evaluate_monitoring_conditions(
         parsed_nums: list[tuple[float, Any]] = []
         unit_mismatch = False
         expected_unit = cond.currency_or_unit.upper() if cond.currency_or_unit else None
-        for rv in raw_values:
-            unit = _extract_unit_token(rv)
-            if expected_unit and unit and unit.upper() != expected_unit:
+        for rv, unit in raw_values:
+            if expected_unit and (not unit or unit.upper() != expected_unit):
                 unit_mismatch = True
                 continue
             num = _parse_numeric(rv)

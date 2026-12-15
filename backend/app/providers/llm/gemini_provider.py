@@ -75,6 +75,15 @@ class GeminiLLMProvider(BaseLLMProvider):
                 status_code=503,
             )
 
+        client = _build_genai_client(self._api_key)
+        try:
+            return await self._generate_with_client(request, client)
+        finally:
+            close = getattr(client.aio, "aclose", None)
+            if close:
+                await close()
+
+    async def _generate_with_client(self, request, client):
         primary_model = request.model or self.default_model
         candidate_models = [primary_model]
         for fallback in self.fallback_models:
@@ -84,7 +93,6 @@ class GeminiLLMProvider(BaseLLMProvider):
 
         started = time.perf_counter()
         last_error: LLMProviderError | None = None
-        client = _build_genai_client(self._api_key)
         schema_json = json.dumps(
             request.output_schema.model_json_schema(), separators=(",", ":")
         )
@@ -95,6 +103,10 @@ class GeminiLLMProvider(BaseLLMProvider):
             f"{schema_json}"
         )
         total_attempts = 0
+        total_input_tokens = 0
+        total_output_tokens = 0
+        attempted_models = []
+        fallback_failures = []
         for idx, active_model in enumerate(candidate_models):
             config_kwargs: dict[str, object] = {
                 "system_instruction": strict_system_instruction,
@@ -108,16 +120,21 @@ class GeminiLLMProvider(BaseLLMProvider):
 
             max_attempts = 1 + max(0, request.max_retries) if idx == 0 else 2
             for attempt in range(1, max_attempts + 1):
+                remaining = request.timeout_seconds - (time.perf_counter() - started)
+                if remaining <= 0 or total_attempts >= 6:
+                    raise LLMProviderError("AI_TIMEOUT", "Overall provider time/attempt budget exhausted.", retryable=False, status_code=504)
                 total_attempts += 1
+                attempted_models.append(active_model)
+                from app.engine.execution_budget import consume_ai_call
+                consume_ai_call()
                 try:
                     response = await asyncio.wait_for(
-                        asyncio.to_thread(
-                            client.models.generate_content,
+                        client.aio.models.generate_content(
                             model=active_model,
                             contents=request.user_prompt,
                             config=model_config,
                         ),
-                        timeout=request.timeout_seconds,
+                        timeout=max(0.1, remaining / max(1, len(candidate_models) - idx)),
                     )
 
                     raw_text = getattr(response, "text", None)
@@ -127,6 +144,9 @@ class GeminiLLMProvider(BaseLLMProvider):
                             message="Gemini returned an empty response.",
                             retryable=True,
                         )
+                    usage = getattr(response, "usage_metadata", None)
+                    total_input_tokens += (getattr(usage, "prompt_token_count", None) or 0) if usage else 0
+                    total_output_tokens += (getattr(usage, "candidates_token_count", None) or 0) if usage else 0
                     cleaned_text = raw_text.strip()
                     if cleaned_text.startswith("```"):
                         cleaned_text = cleaned_text.strip("`")
@@ -160,11 +180,13 @@ class GeminiLLMProvider(BaseLLMProvider):
                         provider=self.provider_name,
                         is_mock=False,
                         duration_ms=duration_ms,
-                        input_tokens=input_tokens,
-                        output_tokens=output_tokens,
-                        estimated_cost_usd=estimate_cost_usd(input_tokens, output_tokens),
+                        input_tokens=total_input_tokens,
+                        output_tokens=total_output_tokens,
+                        estimated_cost_usd=estimate_cost_usd(total_input_tokens, total_output_tokens),
                         cost_is_estimated=True,
                         attempts=total_attempts,
+                        attempted_models=attempted_models,
+                        fallback_failures=fallback_failures,
                     )
 
                 except asyncio.TimeoutError:
@@ -207,6 +229,7 @@ class GeminiLLMProvider(BaseLLMProvider):
                         status_code=status,
                     )
 
+                fallback_failures.append({"model": active_model, "code": last_error.code, "http_status": str(last_error.status_code)})
                 if last_error.code == "GEMINI_NOT_CONFIGURED" or last_error.status_code in (401, 403):
                     logger.warning(
                         "Gemini structured generation failed (auth/config)",
@@ -226,7 +249,7 @@ class GeminiLLMProvider(BaseLLMProvider):
 
                 if attempt < max_attempts:
                     backoff = min(2.5, 0.5 * (2 ** (attempt - 1)))
-                    await asyncio.sleep(backoff)
+                    await asyncio.sleep(min(backoff, max(0, request.timeout_seconds - (time.perf_counter() - started))))
 
             if idx + 1 < len(candidate_models):
                 logger.warning(

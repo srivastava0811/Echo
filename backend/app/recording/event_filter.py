@@ -1,6 +1,7 @@
 """Filter duplicate events, Echo overlay interactions, and noise."""
 
 from app.schemas.recording import BrowserEvent, BrowserEventType
+from urllib.parse import urlparse
 
 _MIN_SCROLL_DELTA_PX = 150
 _DUPLICATE_WINDOW_MS = 400
@@ -44,6 +45,9 @@ def filter_events(events: list[BrowserEvent]) -> list[BrowserEvent]:
     last_scroll_y_by_url: dict[str, int] = {}
 
     for event in events:
+        path = urlparse(event.page_url).path
+        if path == "/control.html" or path.startswith("/api/lab/"):
+            continue
         if _is_echo_overlay_event(event):
             continue
 

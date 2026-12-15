@@ -115,6 +115,12 @@ class ExtractedOutput(BaseModel):
     value: Any
     valid: bool = True
     validation_error: str | None = None
+    completeness: str = "complete"
+    field_errors: list[str] = Field(default_factory=list)
+    display_values: list[dict[str, str]] = Field(default_factory=list)
+    field_metadata: dict[str, dict[str, str]] = Field(default_factory=dict)
+    repairs: list[dict[str, str]] = Field(default_factory=list)
+    identity_field: str | None = None
 
 
 class ExecutionSummaryReport(BaseModel):

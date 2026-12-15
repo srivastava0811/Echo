@@ -50,6 +50,11 @@ export interface StepExecutionResult {
 }
 
 export interface ExtractedOutput {
+  completeness?: string;
+  field_errors?: string[];
+  display_values?: Record<string, string>[];
+  field_metadata?: Record<string, Record<string, string>>;
+  repairs?: Record<string, string>[];
   output_id: string;
   name: string;
   output_type: string;

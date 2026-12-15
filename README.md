@@ -2,20 +2,20 @@
 
 Echo is an intelligent, agentic browser automation platform that learns workflows by observing users demonstrate tasks once and transforms those demonstrations into reusable, editable, executable, and self-healing automation workflows.
 
-> **Current Milestone:** **Phase 3 — Intelligent Self-Healing, Agentic Reporting & Obsidian Studio Results Experience**
+> **Current milestone: Phase 5 — Intelligence Hardening and Echo Demo Lab**
 >
-> Echo now includes a complete end-to-end vertical slice across browser recording, multi-agent workflow synthesis, Playwright execution, three-tier self-healing recovery, historical comparison, and grounded AI reporting:
-> - **Phase 1 & 1.5 (Foundation & Obsidian Precision)**: Modular monorepo, Chrome Manifest V3 extension with floating Shadow DOM controls, privacy sanitization, authoritative Pydantic v2 + shared JSON schemas, and Obsidian Precision dark/light design tokens.
-> - **Phase 2 & 2.5 (Agentic Intelligence, Execution & Obsidian Studio UX)**: Centralized Gemini LLM provider with automatic fallback models (`gemini-3.5-flash` -> `gemini-3.5-flash-lite` -> `gemini-3.1-flash-lite`), `InterpreterAgent` and `WorkflowBuilderAgent`, deterministic orchestrator with real-time SSE streaming, approval-gated workflows, Playwright Chromium execution with typed inputs and extraction provenance, **Teach -> Build -> Review -> Run -> Results** studio journey, and a left-to-right React Flow Agent Execution Canvas (`Simplified`, `Detailed Trace`, and `List` views).
-> - **Phase 3 (Self-Healing, Reporting & Results)**: Three-tier recovery (`RecoveryManager`: Tier 1 Deterministic alternative/verified locators, Tier 2 Semantic/Lexical candidate scoring, Tier 3 `RecoveryAgent` + human approval dialog), historical snapshot comparison (`snapshot_comparator.py`), grounded `ReporterAgent` with deterministic fallback summaries, adaptive Results & Report UI (`ReportView`, `ResultRenderer`, `ComparisonResultPanel`, at-a-glance highlights, and post-run completion modal), and a synthetic recovery benchmark (`benchmarks/run_recovery_benchmark.py`).
-> - **Deferred to Future Phases**: Recurring scheduling (`APScheduler`), outbound notification channels, and optional Supabase PostgreSQL/Auth migration.
+> Echo includes browser recording, the existing four AI agents, deterministic workflow compilation, explicit workflow approval, reusable Playwright execution, structured extraction with completeness/type checks, observed-selector repairs, historical comparison, local scheduling, grounded reports and in-app notifications.
+>
+> Review supports lightweight corrections and reapproval. The optional extension Extract Data mode captures visible field evidence. The local Demo Lab has separate real website mutations and reset controls. Monitoring requires the backend and host to remain running.
+>
+> Start with the [Demo Guide](docs/DEMO_GUIDE.md), inspect the [measured benchmarks](docs/BENCHMARK_RESULTS.md), and read the [Phase 5 report](docs/PHASE_5_REPORT.md) for validation and remaining limitations. Full Chrome installation and presentation rehearsal remain manual. Optional local embeddings are not required for the demonstration.
 
 ---
 
 ## Technology Stack
 
 - **Frontend (`frontend/`)**: Next.js 15, React 19, TypeScript, Tailwind CSS, shadcn/ui primitives, React Flow (`@xyflow/react`), Framer Motion, Lucide Icons, Vitest, Testing Library.
-- **Backend (`backend/`)**: Python 3.11+, FastAPI, Pydantic v2, Uvicorn, Google GenAI SDK (`google-genai`, `gemini-3.5-flash` with `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite` fallbacks), Playwright (`chromium`), SQLite repositories (`RecordingRepository`, `WorkflowRepository`, `ExecutionRepository`, `SnapshotRepository`, `RecoveryRepository`, `ReportRepository`), Pytest, HTTPX.
+- **Backend (`backend/`)**: Python 3.11+, FastAPI, Pydantic v2, Uvicorn, Google GenAI SDK (`google-genai`, configurable primary/fallback models with actual model usage recorded), Playwright (`chromium`), SQLite repositories (`RecordingRepository`, `WorkflowRepository`, `ExecutionRepository`, `SnapshotRepository`, `RecoveryRepository`, `ReportRepository`), Pytest, HTTPX.
 - **Browser Extension (`extension/`)**: Chrome Manifest V3, TypeScript, Vite, Chrome Extension APIs (`storage`, `activeTab`, `tabs`), Shadow DOM overlay, Vitest.
 - **Demo Website (`demo/websites/product-catalog/`)**: Zero-dependency HTML/CSS/JS + Node HTTP server with synthetic product catalog and Scenario D AI announcements datasets (`dataset_v1.json`, `dataset_v2.json`).
 - **Benchmarks (`benchmarks/`)**: Automated three-tier recovery evaluation (`run_recovery_benchmark.py`).
@@ -59,6 +59,7 @@ Copy `.env.example` files as needed (defaults work out-of-the-box for localhost 
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
@@ -67,6 +68,7 @@ python -m venv .venv
 cd backend
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m playwright install chromium
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
@@ -170,6 +172,11 @@ backend/.venv/bin/python scripts/generate_schemas.py
 ---
 
 ## Documentation Index
+
+- [Phase 5 Development Report](docs/PHASE_5_REPORT.md)
+- [Echo Demo Lab Guide](docs/DEMO_GUIDE.md)
+- [Measured Benchmark Results](docs/BENCHMARK_RESULTS.md)
+- [Persistent Phase 5 Plan](PHASE_5_PLAN.md)
 
 - [Architecture Overview](docs/architecture.md)
 - [Agent Architecture (Phase 2)](docs/agent-architecture.md)

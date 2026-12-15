@@ -54,11 +54,8 @@ def build_execution_summary(
 
     results_validated = (
         record.status in (ExecutionStatus.SUCCEEDED, ExecutionStatus.COMPLETED)
-        and record.validation_status
-        in (
-            OutcomeValidationStatus.ACTION_COMPLETED,
-            OutcomeValidationStatus.OUTCOME_VALIDATED,
-        )
+        and record.validation_status == OutcomeValidationStatus.OUTCOME_VALIDATED
+        and all(o.valid for o in record.extracted_outputs)
     )
 
     if record.status in (ExecutionStatus.SUCCEEDED, ExecutionStatus.COMPLETED):

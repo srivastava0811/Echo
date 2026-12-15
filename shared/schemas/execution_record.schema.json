@@ -147,10 +147,54 @@
       "additionalProperties": false,
       "description": "Structured output record with full source provenance.",
       "properties": {
+        "completeness": {
+          "default": "complete",
+          "title": "Completeness",
+          "type": "string"
+        },
+        "display_values": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Display Values",
+          "type": "array"
+        },
         "extracted_at": {
           "format": "date-time",
           "title": "Extracted At",
           "type": "string"
+        },
+        "field_errors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Field Errors",
+          "type": "array"
+        },
+        "field_metadata": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Field Metadata",
+          "type": "object"
+        },
+        "identity_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity Field"
         },
         "name": {
           "maxLength": 120,
@@ -167,6 +211,16 @@
         "output_type": {
           "title": "Output Type",
           "type": "string"
+        },
+        "repairs": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Repairs",
+          "type": "array"
         },
         "source_step_id": {
           "maxLength": 64,

@@ -29,6 +29,10 @@ export function isAuthorizedOrigin(
   if (!rawUrl) {
     return false;
   }
+  try {
+    const path = new URL(rawUrl).pathname;
+    if (path === "/control.html" || path.startsWith("/api/lab/")) return false;
+  } catch { return false; }
   const normalized = normalizeOrigin(rawUrl);
   if (!normalized) {
     return false;

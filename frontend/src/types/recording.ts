@@ -14,7 +14,8 @@ export type BrowserEventType =
   | "radio"
   | "navigate"
   | "submit"
-  | "scroll";
+  | "scroll"
+  | "extract";
 
 export type SelectorType =
   | "role"
@@ -54,6 +55,7 @@ export interface ElementMetadata {
 }
 
 export interface RecordedEventParameters {
+  extraction?: { collection_selector: string; fields: Record<string, string>; field_specs: Record<string, { type: string; required: boolean }>; confirmed: boolean };
   value?: string | null;
   selected_value?: string | null;
   selected_label?: string | null;
@@ -67,6 +69,7 @@ export interface RecordedEventParameters {
 }
 
 export interface BrowserEvent {
+  structural_context?: { container_tag: string; container_selector?: string | null; nearby_heading?: string | null; child_tags: string[] } | null;
   id: string;
   recording_id: string;
   sequence_number: number;

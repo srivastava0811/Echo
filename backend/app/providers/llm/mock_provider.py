@@ -39,6 +39,8 @@ class MockLLMProvider(BaseLLMProvider):
         self, request: LLMRequest[OutputT]
     ) -> LLMResponse[OutputT]:
         started = time.perf_counter()
+        from app.engine.execution_budget import consume_ai_call
+        consume_ai_call()
         self.call_count += 1
 
         if self._fail_with is not None:

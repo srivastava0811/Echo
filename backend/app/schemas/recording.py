@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.selector import ElementMetadata, ElementSelector
+from app.schemas.action import ExtractionField, ObservedSelector
 
 SCHEMA_VERSION = "1.0.0"
 
@@ -38,6 +39,34 @@ class BrowserEventType(str, Enum):
     NAVIGATE = "navigate"
     SUBMIT = "submit"
     SCROLL = "scroll"
+    EXTRACT = "extract"
+
+
+class RecordedExtraction(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    collection_selector: str = Field(min_length=1, max_length=300)
+    collection_container: str | None = Field(default=None, max_length=300)
+    collection_alternatives: list[ObservedSelector] = Field(default_factory=list, max_length=5)
+    fields: dict[str, str] = Field(min_length=1, max_length=20)
+    field_specs: dict[str, ExtractionField] = Field(default_factory=dict, max_length=20)
+    identity_field: str | None = Field(default=None, max_length=64)
+    confirmed: bool = False
+
+    @model_validator(mode="after")
+    def validate_fields(self):
+        if any(len(k) > 64 or not k.strip() or len(v) > 300 or not v.strip() for k, v in self.fields.items()):
+            raise ValueError("Extraction field names and selectors must be bounded and nonempty.")
+        if not self.confirmed:
+            raise ValueError("Extraction specification requires explicit confirmation.")
+        return self
+
+
+class RecordingContext(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    container_tag: str = Field(max_length=40)
+    container_selector: str | None = Field(default=None, max_length=300)
+    nearby_heading: str | None = Field(default=None, max_length=160)
+    child_tags: list[str] = Field(default_factory=list, max_length=20)
 
 
 class RecordedEventParameters(BaseModel):
@@ -55,6 +84,7 @@ class RecordedEventParameters(BaseModel):
     scroll_direction: Literal["up", "down", "left", "right"] | None = None
     submit_method: str | None = Field(default=None, max_length=32)
     button: Literal["left", "middle", "right"] | None = None
+    extraction: RecordedExtraction | None = None
 
 
 def _validate_http_url(url: str, field_name: str) -> str:
@@ -80,6 +110,7 @@ class BrowserEvent(BaseModel):
     selectors: list[ElementSelector] = Field(default_factory=list, max_length=12)
     parameters: RecordedEventParameters = Field(default_factory=RecordedEventParameters)
     semantic_context: str | None = Field(default=None, max_length=300)
+    structural_context: RecordingContext | None = None
 
     @field_validator("page_url")
     @classmethod

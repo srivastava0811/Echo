@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import math
 import re
+from functools import lru_cache
 from typing import Any, Iterable
 
 from app.engine.recovery.validation import is_action_compatible_with_candidate
@@ -83,13 +84,18 @@ def _text_similarity(query: str, candidate_text: str) -> tuple[float, bool]:
     embedder = _try_get_embedder()
     if embedder is not None:
         try:
-            vecs = embedder.encode([query, candidate_text], normalize_embeddings=True)
-            return _cosine_similarity(vecs[0], vecs[1]), True
+            return _cosine_similarity(_embedding(query[:1500]), _embedding(candidate_text[:1500])), True
         except Exception:
             pass
     tok_sim = _jaccard(_expand_tokens(query), _expand_tokens(candidate_text))
     tri_sim = _jaccard(_trigrams(query), _trigrams(candidate_text))
     return min(1.0, round(0.68 * tok_sim + 0.32 * tri_sim, 4)), False
+
+
+@lru_cache(maxsize=512)
+def _embedding(text: str):
+    model = _try_get_embedder()
+    return tuple(float(v) for v in model.encode([text], normalize_embeddings=True)[0])
 
 
 def _build_target_query(step: WorkflowStep) -> str:
@@ -131,7 +137,7 @@ def score_candidates(
     expected_tag = (step.target.tag_name or "").lower() if step.target else ""
 
     scored: list[ScoredCandidate] = []
-    for cand in candidates:
+    for cand in candidates[:60]:
         compatible, reject_reason = is_action_compatible_with_candidate(step.type, cand)
         if not compatible:
             scored.append(

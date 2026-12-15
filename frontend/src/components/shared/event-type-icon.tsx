@@ -19,6 +19,7 @@ const EVENT_TYPE_META: Record<
     toneClass: string;
   }
 > = {
+  extract: { label: "Extract Data", icon: ListFilter, toneClass: "text-status-success bg-surface border-border" },
   navigate: {
     label: "Navigate",
     icon: Globe,

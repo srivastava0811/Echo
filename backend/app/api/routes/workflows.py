@@ -15,6 +15,7 @@ from app.schemas.workflow import (
     WorkflowValidationResult,
 )
 from app.services.workflow_validation_service import validate_workflow_payload
+from app.security.policy_validator import validate_workflow_security_policy
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
@@ -44,6 +45,7 @@ def get_workflow(workflow_id: str, request: Request) -> WorkflowRecord:
             message=f"Workflow '{workflow_id}' was not found.",
             status_code=404,
         )
+    record.validation_result = validate_workflow_payload(record.definition.model_dump(mode="json"))
     return record
 
 
@@ -55,6 +57,11 @@ def update_workflow(
 ) -> WorkflowRecord:
     """Apply permitted workflow edits (invalidates approval & dependent monitor authorizations)."""
     prev = request.app.state.workflow_repo.get_by_id(workflow_id)
+    if prev:
+        candidate = prev.definition.model_copy(deep=True)
+        if patch.steps is not None:
+            candidate.steps = patch.steps
+        validate_workflow_security_policy(candidate, request.app.state.settings.allowed_execution_origins)
     updated = request.app.state.workflow_repo.update(workflow_id, patch)
     if prev is not None and updated.approval_hash != prev.approval_hash:
         request.app.state.monitoring_manager.invalidate_monitors_for_workflow(
@@ -89,7 +96,13 @@ def approve_workflow(
 ) -> WorkflowRecord:
     """Approve the current validated workflow version for execution."""
     if payload is not None and not payload.approved:
-        return request.app.state.workflow_repo.reject(workflow_id)
+        rejected = request.app.state.workflow_repo.reject(workflow_id)
+        request.app.state.monitoring_manager.invalidate_monitors_for_workflow(
+            workflow_id, "Workflow approval was revoked; review required.")
+        return rejected
+    record = request.app.state.workflow_repo.get_by_id(workflow_id)
+    if record:
+        validate_workflow_security_policy(record.definition, request.app.state.settings.allowed_execution_origins)
     return request.app.state.workflow_repo.approve(workflow_id)
 
 

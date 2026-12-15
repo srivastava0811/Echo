@@ -8,6 +8,7 @@ from app.reporting.output_normalizer import (
     normalize_text_value,
     parse_numeric_value,
     values_semantically_equal,
+    unit_token,
 )
 from app.schemas.future_contracts import ResultSnapshot
 from app.schemas.report import (
@@ -19,8 +20,8 @@ from app.schemas.report import (
 _ID_CANDIDATE_KEYS = ("id", "sku", "slug", "key", "code", "name", "title", "url", "href")
 
 
-def _extract_record_key(record: dict[str, Any]) -> str | None:
-    for key in _ID_CANDIDATE_KEYS:
+def _extract_record_key(record: dict[str, Any], identity_field: str | None = None) -> str | None:
+    for key in ((identity_field,) if identity_field else _ID_CANDIDATE_KEYS):
         val = record.get(key)
         if val is not None and str(val).strip():
             return normalize_text_value(val).lower()
@@ -41,7 +42,7 @@ def _compare_dict_fields(
         c_num = parse_numeric_value(c_val)
         delta: float | None = None
         pct: float | None = None
-        if p_num is not None and c_num is not None:
+        if p_num is not None and c_num is not None and unit_token(p_val) == unit_token(c_val):
             delta = round(c_num - p_num, 4)
             if abs(p_num) > 1e-9:
                 pct = round((delta / p_num) * 100.0, 2)
@@ -109,6 +110,11 @@ def compare_result_snapshots(
 
     prev_by_output = {out.output_id: out for out in previous.outputs if out.valid}
     curr_by_output = {out.output_id: out for out in current.outputs if out.valid}
+    if prev_by_output.keys() != curr_by_output.keys() or any(
+            prev_by_output[k].field_metadata != curr_by_output[k].field_metadata or
+            prev_by_output[k].identity_field != curr_by_output[k].identity_field for k in prev_by_output):
+        return SnapshotComparisonResult(compatible=False, reason="Output fields, units, currencies or identities are incompatible.",
+            current_execution_id=current_execution_id, summary_text="Output contracts differ; historical comparison skipped.")
 
     added: list[SnapshotRecordChange] = []
     removed: list[SnapshotRecordChange] = []
@@ -133,7 +139,7 @@ def compare_result_snapshots(
                 if not isinstance(item, dict):
                     ambiguous = True
                     break
-                key = _extract_record_key(item)
+                key = _extract_record_key(item, prev_out.identity_field)
                 if key is None or key in p_map:
                     ambiguous = True
                     break
@@ -144,7 +150,7 @@ def compare_result_snapshots(
                     if not isinstance(item, dict):
                         ambiguous = True
                         break
-                    key = _extract_record_key(item)
+                    key = _extract_record_key(item, curr_out.identity_field)
                     if key is None or key in c_map:
                         ambiguous = True
                         break
@@ -224,7 +230,7 @@ def compare_result_snapshots(
             if not values_semantically_equal(p_val, c_val):
                 p_num = parse_numeric_value(p_val)
                 c_num = parse_numeric_value(c_val)
-                delta = round(c_num - p_num, 4) if (p_num is not None and c_num is not None) else None
+                delta = round(c_num - p_num, 4) if (p_num is not None and c_num is not None and unit_token(p_val) == unit_token(c_val)) else None
                 pct = (
                     round((delta / p_num) * 100.0, 2)
                     if (delta is not None and p_num is not None and abs(p_num) > 1e-9)

@@ -105,7 +105,7 @@ export function extractElementMetadata(element: Element): ElementMetadata {
 
   let visibleText: string | null = null;
   if (tag !== "input" && tag !== "textarea" && tag !== "select") {
-    visibleText = sanitizeText(element.textContent, 240);
+    visibleText = sanitizeText((element as HTMLElement).innerText, 240);
   }
 
   return {

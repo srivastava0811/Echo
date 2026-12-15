@@ -2,6 +2,7 @@ import { RecordingOverlay } from "../overlay/overlay";
 import type { ExtensionMessage, RecordingSessionState } from "../types/recording";
 import { isAuthorizedOrigin } from "../utils/url-authorization";
 import { BrowserEventCapturer } from "./event-capturer";
+import { ExtractionMode } from "./extraction-mode";
 
 declare global {
   interface Window {
@@ -40,6 +41,7 @@ const overlay = new RecordingOverlay({
   onSubmit: (name, userConfirmed) =>
     dispatchAndApply({ type: "SUBMIT_RECORDING", name, userConfirmed }),
   onDiscard: () => dispatchAndApply({ type: "CLEAR_RECORDING" }),
+  onExtract: () => extractionMode.start(),
 });
 
 const capturer = new BrowserEventCapturer((capturedEvent) => {
@@ -53,6 +55,7 @@ const capturer = new BrowserEventCapturer((capturedEvent) => {
       // Ignore if context invalidated.
     });
 });
+const extractionMode = new ExtractionMode(spec => capturer.captureExtraction(spec));
 
 function applyState(state: RecordingSessionState, explicitAuthorized?: boolean): void {
   if (destroyed) return;
@@ -66,6 +69,7 @@ function applyState(state: RecordingSessionState, explicitAuthorized?: boolean):
     capturer.start();
   } else {
     capturer.stop();
+    extractionMode.stop();
   }
 
   overlay.render(state, tabOk);
@@ -82,6 +86,7 @@ chrome.runtime.onMessage.addListener(messageListener);
 window.__echoContentScriptCleanup = () => {
   destroyed = true;
   capturer.stop();
+  extractionMode.stop();
   overlay.unmount();
   chrome.runtime.onMessage.removeListener(messageListener);
 };
