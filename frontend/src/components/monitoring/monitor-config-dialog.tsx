@@ -71,10 +71,10 @@ function buildHumanSummary(
         : "when meaningful changes or issues occur";
 
   if (preset === "demo_30s") {
-    return `Echo will check this local demo site every 30 seconds (${schedule.timezone}) and notify you ${condText}.`;
+    return `Echo will check this site every 30 seconds (${schedule.timezone}) and notify you ${condText}.`;
   }
   if (preset === "demo_60s") {
-    return `Echo will check this local demo site every 60 seconds (${schedule.timezone}) and notify you ${condText}.`;
+    return `Echo will check this site every 60 seconds (${schedule.timezone}) and notify you ${condText}.`;
   }
   if (preset === "15m") return `Echo will check this site every 15 minutes (${schedule.timezone}) and notify you ${condText}.`;
   if (preset === "1h") return `Echo will check this site every hour (${schedule.timezone}) and notify you ${condText}.`;
@@ -130,8 +130,10 @@ export function MonitorConfigDialog({
     [eligibleWorkflows, selectedWorkflowId, workflow]
   );
 
-  const allowDemoIntervals = isLocalhostDemoOrigins(
-    activeWorkflow?.definition.permissions.allowed_origins ?? []
+  const origins = activeWorkflow?.definition.permissions.allowed_origins ?? [];
+  const isLocalDemo = isLocalhostDemoOrigins(origins);
+  const allowDemoIntervals = origins.length > 0 && origins.every((origin) =>
+    isLocalhostDemoOrigins([origin]) || /^https:\/\/huggingface\.co\/?$/i.test(origin)
   );
 
   const [name, setName] = useState("");
@@ -249,7 +251,7 @@ export function MonitorConfigDialog({
     } else if (preset === "24h") {
       interval_minutes = 1440;
     } else if (preset === "custom") {
-      interval_minutes = Math.max(allowDemoIntervals ? 1 : 15, customMinutes);
+      interval_minutes = Math.max(isLocalDemo ? 1 : 15, customMinutes);
     } else if (preset === "daily") {
       schedule_type = "daily";
       interval_minutes = null;
@@ -302,6 +304,11 @@ export function MonitorConfigDialog({
           execution_policy: {
             ...existingMonitor.execution_policy,
             execution_mode: executionMode,
+            max_runs_per_hour: schedulePayload.interval_seconds === 30
+              ? Math.max(120, existingMonitor.execution_policy.max_runs_per_hour)
+              : schedulePayload.interval_seconds === 60
+                ? Math.max(60, existingMonitor.execution_policy.max_runs_per_hour)
+                : existingMonitor.execution_policy.max_runs_per_hour,
           },
           conditions,
           reporting_policy: reportingPolicy,
@@ -455,7 +462,7 @@ export function MonitorConfigDialog({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-ink-primary">Schedule</span>
                 {allowDemoIntervals ? (
-                  <Badge variant="info">Local demo intervals unlocked</Badge>
+                  <Badge variant="info">{isLocalDemo ? "Local demo intervals unlocked" : "Hugging Face demo intervals unlocked"}</Badge>
                 ) : null}
               </div>
 
@@ -496,7 +503,7 @@ export function MonitorConfigDialog({
                   <label className="text-[12.5px] text-ink-secondary">Interval (minutes):</label>
                   <Input
                     type="number"
-                    min={allowDemoIntervals ? 1 : 15}
+                    min={isLocalDemo ? 1 : 15}
                     value={customMinutes}
                     onChange={(e) => setCustomMinutes(Number(e.target.value) || 15)}
                     className="w-28"

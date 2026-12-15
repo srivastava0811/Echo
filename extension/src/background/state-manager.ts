@@ -40,7 +40,7 @@ export class RecordingStateManager {
     }
     if (!isAuthorizedOrigin(params.url, this.allowedOrigins, { incognito: params.incognito })) {
       throw new Error(
-        "Recording is restricted to authorized local demonstration websites in standard browser tabs."
+        "Recording is restricted to authorized websites in standard browser tabs."
       );
     }
 

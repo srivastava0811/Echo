@@ -28,7 +28,7 @@ class RecordingService:
     def create_recording(self, payload: RecordingCreateRequest) -> RecordingSession:
         session = process_recording_request(
             payload=payload,
-            allowed_demo_origins=self.settings.allowed_demo_origins,
+            allowed_demo_origins=self.settings.authorized_recording_origins,
             max_events=self.settings.max_recording_events,
             require_user_confirmation=True,
         )
@@ -74,6 +74,6 @@ class RecordingService:
     ) -> RecordingValidationResult:
         return validate_recording_dry_run(
             payload=payload,
-            allowed_demo_origins=self.settings.allowed_demo_origins,
+            allowed_demo_origins=self.settings.authorized_recording_origins,
             max_events=self.settings.max_recording_events,
         )

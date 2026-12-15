@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     allowed_execution_origins: Annotated[list[str], NoDecode] = [
         "http://localhost:8080",
         "http://127.0.0.1:8080",
+        "https://huggingface.co",
     ]
     authorized_extension_ids: Annotated[list[str], NoDecode] = []
     allow_local_extension_origin_in_dev: bool = True
@@ -93,6 +94,14 @@ class Settings(BaseSettings):
         if isinstance(value, list):
             return [str(item).strip() for item in value if str(item).strip()]
         raise ValueError("Origin configuration must be a list or comma-separated string.")
+
+    @property
+    def authorized_recording_origins(self) -> list[str]:
+        """Recording and execution share explicitly authorized website origins.
+
+        Keep local demo origins separate so public sites retain external schedule limits.
+        """
+        return list(dict.fromkeys(self.allowed_demo_origins + self.allowed_execution_origins))
 
     @property
     def resolved_sqlite_path(self) -> Path:

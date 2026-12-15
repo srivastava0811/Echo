@@ -40,9 +40,7 @@ async function sendStateToTab(
     try {
       const tab = await chrome.tabs.get(tabId);
       if (
-        !tab.url ||
-        (!tab.url.startsWith("http://localhost") &&
-          !tab.url.startsWith("http://127.0.0.1"))
+        !isAuthorizedOrigin(tab.url, undefined, { incognito: tab.incognito })
       ) {
         return false;
       }
@@ -91,13 +89,13 @@ async function openFallbackReviewWindow(): Promise<void> {
   }
 }
 
-async function injectContentScriptIntoOpenLocalTabs(): Promise<void> {
+async function injectContentScriptIntoOpenAuthorizedTabs(): Promise<void> {
   try {
     const tabs = await chrome.tabs.query({
-      url: ["http://localhost/*", "http://127.0.0.1/*"],
+      url: ["http://localhost/*", "http://127.0.0.1/*", "https://huggingface.co/*"],
     });
     for (const tab of tabs) {
-      if (tab.id !== undefined && !tab.incognito) {
+      if (tab.id !== undefined && isAuthorizedOrigin(tab.url, undefined, { incognito: tab.incognito })) {
         try {
           await chrome.scripting.executeScript({
             target: { tabId: tab.id },
@@ -249,7 +247,7 @@ async function handleMessage(
 chrome.runtime.onInstalled.addListener(async () => {
   const state = await manager.getState();
   await updateActionBadge(state);
-  await injectContentScriptIntoOpenLocalTabs();
+  await injectContentScriptIntoOpenAuthorizedTabs();
 });
 
 chrome.runtime.onStartup.addListener(async () => {

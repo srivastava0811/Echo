@@ -21,6 +21,10 @@ describe("RecordingStateManager & URL authorization", () => {
     expect(isAuthorizedOrigin("http://localhost:8080/")).toBe(true);
     expect(isAuthorizedOrigin("http://127.0.0.1:8080/")).toBe(true);
     expect(isAuthorizedOrigin("https://example.com")).toBe(false);
+    expect(isAuthorizedOrigin("https://huggingface.co/models?sort=created")).toBe(true);
+    expect(isAuthorizedOrigin("https://huggingface.co.evil.test/models")).toBe(false);
+    expect(isAuthorizedOrigin("http://huggingface.co/models")).toBe(false);
+    expect(isAuthorizedOrigin("https://huggingface.co/models", undefined, { incognito: true })).toBe(false);
     expect(isAuthorizedOrigin("http://localhost:3100/")).toBe(false);
     expect(isAuthorizedOrigin("http://localhost:8080/", undefined, { incognito: true })).toBe(false);
 

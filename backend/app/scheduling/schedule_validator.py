@@ -52,14 +52,18 @@ def validate_schedule_for_origins(
 
     if schedule.schedule_type == Phase4ScheduleType.INTERVAL:
         is_demo_wf = is_demo_origin_set(workflow_origins, allowed_demo_origins)
+        # Explicit public demo exception; other external websites retain their limits.
+        allows_short_intervals = is_demo_origin_set(
+            workflow_origins, allowed_demo_origins + ["https://huggingface.co"]
+        )
         if schedule.interval_seconds is not None:
             if schedule.interval_seconds < 60 * min_external_interval_minutes:
-                if not is_demo_wf or schedule.interval_seconds not in (30, 60):
+                if not allows_short_intervals or schedule.interval_seconds not in (30, 60):
                     raise AppError(
                         code="SCHEDULE_FREQUENCY_RESTRICTED",
                         message=(
                             "High-frequency demo intervals (30s or 60s) are only permitted "
-                            "for authorized local demonstration websites."
+                            "for authorized local demonstration websites and Hugging Face."
                         ),
                         status_code=422,
                     )

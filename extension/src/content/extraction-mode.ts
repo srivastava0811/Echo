@@ -25,6 +25,10 @@ function selector(element: Element, relative = false): string | null {
 }
 export function inspectCollection(element: Element): RecordedExtraction | null {
   if (!visible(element)) return null;
+  const pageUrl = new URL(element.ownerDocument.URL);
+  if (pageUrl.origin === "https://huggingface.co" && /^\/models\/?$/.test(pageUrl.pathname)) {
+    return inspectHuggingFaceModel(element);
+  }
   const record = element.closest("[data-record], article, li, tr, [role='listitem']") || element;
   if (!visible(record)) return null;
   const collection = record.classList[0] && /^[a-zA-Z][a-zA-Z0-9_-]{0,80}$/.test(record.classList[0]) ? `.${record.classList[0]}` : selector(record);
@@ -59,6 +63,35 @@ export function inspectCollection(element: Element): RecordedExtraction | null {
   const collectionAlternatives = alternative && alternative !== collection &&
     record.ownerDocument.querySelectorAll(alternative).length === record.ownerDocument.querySelectorAll(collection).length ? [alternative] : [];
   return { collection_selector: collection, collection_alternatives: collectionAlternatives, collection_container: record.parentElement ? selector(record.parentElement) : null, fields, field_specs: specs, identity_field: fields.id ? "id" : null, confirmed: true };
+}
+
+// Observed on the public model listing. Use repository URLs for identity rather
+// than timestamps, counters, or utility classes shared by unrelated elements.
+function inspectHuggingFaceModel(element: Element): RecordedExtraction | null {
+  const url = new URL(element.ownerDocument.URL);
+  if (url.origin !== "https://huggingface.co" || !/^\/models\/?$/.test(url.pathname)) return null;
+  const collection = "article.overview-card-wrapper";
+  const record = element.closest(collection);
+  if (!record || !visible(record)) return null;
+  const titleSelector = "h4";
+  const linkSelector = ":scope > a[href]";
+  if (record.querySelectorAll(titleSelector).length !== 1 || record.querySelectorAll(linkSelector).length !== 1) return null;
+  const title = record.querySelector(titleSelector)!;
+  const link = record.querySelector(linkSelector)!;
+  const name = sanitizeText((title as HTMLElement).innerText, 200)?.trim();
+  const href = link.getAttribute("href");
+  if (!visible(title) || !visible(link) || !name || !href) return null;
+  const target = new URL(href, url);
+  if (target.origin !== url.origin || target.pathname !== `/${name}` || name.split("/").length !== 2) return null;
+  return {
+    collection_selector: collection, collection_alternatives: [], collection_container: null,
+    fields: { repository_name: titleSelector, repository_url: linkSelector },
+    field_specs: {
+      repository_name: { type: "text", required: true, evidence: "observed", selector_alternatives: [] },
+      repository_url: { type: "url", required: true, evidence: "observed", selector_alternatives: [] },
+    },
+    identity_field: "repository_url", confirmed: true,
+  };
 }
 
 export class ExtractionMode {

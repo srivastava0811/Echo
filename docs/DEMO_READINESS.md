@@ -21,6 +21,23 @@ These are product issues. Asking the user to avoid ordinary repeated clicks is a
 
 ## Demonstration sequence
 
+### Hugging Face public website
+
+Hugging Face is now explicitly authorized in the extension manifest, recording checks and backend execution configuration. Other public domains remain restricted. Hugging Face supports the explicitly selected 30-second and 60-second demo monitoring presets, alongside the standard intervals. Other public sites retain the 15-minute minimum. Local demo origins remain separate from public origins.
+
+1. Reload Echo Recorder in `chrome://extensions` (the rebuilt unpacked directory is `extension/dist`). Accept the Hugging Face site permission if Chrome requests it, then refresh the Hugging Face tab.
+2. Open `https://huggingface.co/models?sort=created` in a standard tab. Starting on the sorted URL avoids recording the sort menu for this first demonstration.
+3. Start recording, choose **Extract Data**, and select a model card. Confirm `repository_name` (text) and `repository_url` (URL), then stop and submit.
+4. Generate, review, validate and approve the workflow. Run it manually and inspect the structured repository records before configuring monitoring.
+
+The listing adapter observes the card heading and link, using repository URL as identity. It excludes relative timestamps and popularity counters. It fails closed if the selected card no longer has the expected heading/link structure. This first scenario covers the current listing page; it does not paginate, visit model pages, download weights or perform inference. New repositories include community uploads and test repositories, and a new entry is not guaranteed during a short presentation. Moving off the first page can also appear as removal from this sampled collection.
+
+Live verification passed on December 15: production capture/extraction through the test harness, real API ingestion, Gemini generation, compilation, approval and isolated Chromium replay returned 30 valid unique repository names/URLs. Generation took 46.100 seconds with provider fallback; execution took 3.488 seconds. Evidence: `artifacts/huggingface/20261215T194749088500Z_live/results.json`. Final backend suite: 87 passed; frontend suite: 37 passed; extension suite: 16 passed; frontend/extension typechecks and extension build passed. The user also confirmed the Hugging Face setup and short-interval monitoring work in their browser.
+
+Reproduce independently using `backend/.venv/Scripts/python.exe scripts/verify_huggingface.py --live` with network access. It uses a new artifact database, preserving the user's recordings. Without `--live`, generation uses explicitly labeled model fixtures while the website and browser remain live.
+
+### Local Demo Lab
+
 Use [DEMO_GUIDE.md](DEMO_GUIDE.md) for full operating instructions. Rehearse with the installed extension and the host awake.
 
 1. Check readiness and make one actual generation request before presenting.

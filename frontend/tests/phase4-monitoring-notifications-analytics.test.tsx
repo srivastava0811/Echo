@@ -295,6 +295,27 @@ describe("Phase 4 Monitoring, Notifications, Analytics & Canvas UI", () => {
     expect(saveBtn).not.toBeDisabled();
   });
 
+  it.each([30, 60])("saves a Hugging Face monitor at %s seconds with sufficient hourly capacity", async (seconds) => {
+    const workflow = structuredClone(SAMPLE_WORKFLOW);
+    workflow.definition.permissions.allowed_origins = ["https://huggingface.co"];
+    const monitor = structuredClone(SAMPLE_MONITOR);
+    monitor.authorized_origins = ["https://huggingface.co"];
+    monitor.schedule.interval_seconds = null;
+    monitor.schedule.interval_minutes = 15;
+    monitor.execution_policy.max_runs_per_hour = 12;
+    const update = vi.spyOn(monitorsService, "update").mockResolvedValue(monitor);
+    render(<MonitorConfigDialog open workflow={workflow} existingMonitor={monitor} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getByText("Hugging Face demo intervals unlocked")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `Every ${seconds}s (Demo)` }));
+    expect(screen.getByTestId("human-schedule-summary")).toHaveTextContent(`every ${seconds} seconds`);
+    fireEvent.click(screen.getByTestId("recurring-auth-checkbox"));
+    fireEvent.click(screen.getByTestId("save-monitor-btn"));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(monitor.id, expect.objectContaining({
+      schedule: expect.objectContaining({ interval_seconds: seconds }),
+      execution_policy: expect.objectContaining({ max_runs_per_hour: 3600 / seconds }),
+    })));
+  });
+
   it("renders NotificationBell unread count, opens dropdown, and marks read", async () => {
     vi.spyOn(notificationsService, "unreadCount").mockResolvedValue({ unread_count: 2 });
     vi.spyOn(notificationsService, "list").mockResolvedValue({
