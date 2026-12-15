@@ -75,7 +75,7 @@ class ReportingService:
             workflow_id=current_snap.workflow_id,
             workflow_version=current_snap.workflow_version,
             input_fingerprint=current_snap.input_fingerprint,
-            exclude_snapshot_id=current_snap.id,
+            before_snapshot_id=current_snap.id,
         )
         return compare_result_snapshots(
             prev_snap, current_snap, current_execution_id=record.execution_id

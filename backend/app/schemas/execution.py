@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -191,6 +191,15 @@ class ExecutionRecord(BaseModel):
     error_summary: str | None = Field(default=None, max_length=1000)
 
 
+class ExecutionChangeSummary(BaseModel):
+    """Read-only comparison metadata for monitor history; no report generation."""
+    state: Literal["changed", "unchanged", "baseline", "unavailable"]
+    added: int = 0
+    modified: int = 0
+    removed: int = 0
+    baseline_execution_id: str | None = None
+
+
 class ExecutionSummaryItem(BaseModel):
     """Lightweight list item for GET /api/v1/executions."""
 
@@ -211,6 +220,7 @@ class ExecutionSummaryItem(BaseModel):
     total_steps: int
     output_count: int
     snapshot_id: str | None = None
+    change_summary: ExecutionChangeSummary | None = None
 
 
 class ExecutionListResponse(BaseModel):

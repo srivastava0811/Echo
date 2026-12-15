@@ -13,6 +13,16 @@ import {
 import { Badge } from "@/components/ui/badge";
 import type { SnapshotComparisonResult } from "@/types/phase3";
 
+function RecordFields({ record, recordKey }: { record?: Record<string, unknown> | null; recordKey: string }) {
+  if (!record) return null;
+  return <dl className="mt-2 space-y-1 text-[13px] text-ink-secondary">
+    {Object.entries(record).filter(([, value]) => String(value) !== recordKey).map(([field, value]) => <div key={field} className="min-w-0">
+      <dt className="inline font-medium capitalize">{field.replaceAll("_", " ")}: </dt>
+      <dd className="inline [overflow-wrap:anywhere]">{value == null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value)}</dd>
+    </div>)}
+  </dl>;
+}
+
 export function ComparisonResultPanel({
   comparison,
 }: {
@@ -155,20 +165,16 @@ export function ComparisonResultPanel({
               key={`add-${item.record_key}`}
               className="flex items-start justify-between gap-3 rounded-panel border border-[var(--status-success-border)] bg-[var(--status-success-bg)] p-4"
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex min-w-0 items-start gap-2.5">
                 <Plus className="mt-0.5 h-4 w-4 shrink-0 text-status-success" aria-hidden="true" />
-                <div className="space-y-0.5">
+                <div className="min-w-0 space-y-0.5">
                   <span className="block text-[12px] font-medium text-status-success">
                     Added
                   </span>
-                  <span className="block text-[15px] font-semibold text-ink-primary">
+                  <span className="block break-all text-[15px] font-semibold text-ink-primary">
                     {item.record_key}
                   </span>
-                  {item.current_record?.price ? (
-                    <span className="block text-[13.5px] text-ink-secondary">
-                      Price: {String(item.current_record.price)}
-                    </span>
-                  ) : null}
+                  <RecordFields record={item.current_record} recordKey={item.record_key} />
                 </div>
               </div>
               <Badge variant="success">Added</Badge>
@@ -190,7 +196,7 @@ export function ComparisonResultPanel({
                     <span className="block text-[12px] font-medium text-status-warning">
                       Updated
                     </span>
-                    <span className="block text-[15px] font-semibold text-ink-primary">
+                    <span className="block break-all text-[15px] font-semibold text-ink-primary">
                       {item.record_key}
                     </span>
                   </div>
@@ -203,11 +209,11 @@ export function ComparisonResultPanel({
                     <span className="font-medium capitalize text-ink-primary">
                       {diff.field.replaceAll("_", " ")}:
                     </span>
-                    <span className="line-through opacity-75">
+                    <span className="break-all line-through opacity-75">
                       {String(diff.previous_value ?? "—")}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="font-medium text-ink-primary">
+                    <span className="break-all font-medium text-ink-primary">
                       {String(diff.current_value ?? "—")}
                     </span>
                     {typeof diff.numeric_delta === "number" ? (
@@ -231,15 +237,16 @@ export function ComparisonResultPanel({
               key={`rem-${item.record_key}`}
               className="flex items-start justify-between gap-3 rounded-panel border border-[var(--status-error-border)] bg-[var(--status-error-bg)] p-4"
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex min-w-0 items-start gap-2.5">
                 <Minus className="mt-0.5 h-4 w-4 shrink-0 text-status-error" aria-hidden="true" />
-                <div>
+                <div className="min-w-0">
                   <span className="block text-[12px] font-medium text-status-error">
                     Removed
                   </span>
-                  <span className="block text-[15px] font-semibold text-ink-primary">
+                  <span className="block break-all text-[15px] font-semibold text-ink-primary">
                     {item.record_key}
                   </span>
+                  <RecordFields record={item.previous_record} recordKey={item.record_key} />
                 </div>
               </div>
               <Badge variant="destructive">Removed</Badge>

@@ -530,9 +530,22 @@ class SQLiteSnapshotRepository(_SQLiteMixin):
         input_fingerprint: str,
         *,
         exclude_snapshot_id: str | None = None,
+        before_snapshot_id: str | None = None,
     ) -> ResultSnapshot | None:
         with self._connect() as conn:
-            if exclude_snapshot_id:
+            if before_snapshot_id:
+                row = conn.execute(
+                    """
+                    SELECT s.id FROM snapshots s JOIN snapshots anchor ON anchor.id = ?
+                    WHERE s.workflow_id = ? AND s.workflow_version = ?
+                      AND s.input_fingerprint = ? AND s.complete = 1
+                      AND (s.created_at < anchor.created_at OR
+                           (s.created_at = anchor.created_at AND s.rowid < anchor.rowid))
+                    ORDER BY s.created_at DESC, s.rowid DESC LIMIT 1;
+                    """,
+                    (before_snapshot_id, workflow_id, workflow_version, input_fingerprint),
+                ).fetchone()
+            elif exclude_snapshot_id:
                 row = conn.execute(
                     """
                     SELECT id FROM snapshots

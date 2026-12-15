@@ -22,6 +22,10 @@ describe("RecordingStateManager & URL authorization", () => {
     expect(isAuthorizedOrigin("http://127.0.0.1:8080/")).toBe(true);
     expect(isAuthorizedOrigin("https://example.com")).toBe(false);
     expect(isAuthorizedOrigin("https://huggingface.co/models?sort=created")).toBe(true);
+    expect(isAuthorizedOrigin("https://news.ycombinator.com/newest")).toBe(true);
+    expect(isAuthorizedOrigin("https://finance.yahoo.com/markets/stocks/most-active/")).toBe(true);
+    expect(isAuthorizedOrigin("https://finance.yahoo.com.evil.test/")).toBe(false);
+    expect(isAuthorizedOrigin("https://news.ycombinator.com.evil.test/newest")).toBe(false);
     expect(isAuthorizedOrigin("https://huggingface.co.evil.test/models")).toBe(false);
     expect(isAuthorizedOrigin("http://huggingface.co/models")).toBe(false);
     expect(isAuthorizedOrigin("https://huggingface.co/models", undefined, { incognito: true })).toBe(false);

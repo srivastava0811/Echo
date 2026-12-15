@@ -42,6 +42,8 @@ class Settings(BaseSettings):
         "http://localhost:8080",
         "http://127.0.0.1:8080",
         "https://huggingface.co",
+        "https://news.ycombinator.com",
+        "https://finance.yahoo.com",
     ]
     authorized_extension_ids: Annotated[list[str], NoDecode] = []
     allow_local_extension_origin_in_dev: bool = True

@@ -29,6 +29,12 @@ export function inspectCollection(element: Element): RecordedExtraction | null {
   if (pageUrl.origin === "https://huggingface.co" && /^\/models\/?$/.test(pageUrl.pathname)) {
     return inspectHuggingFaceModel(element);
   }
+  if (pageUrl.origin === "https://news.ycombinator.com" && pageUrl.pathname === "/newest") {
+    return inspectHackerNewsStory(element);
+  }
+  if (pageUrl.origin === "https://finance.yahoo.com" && /^\/markets\/stocks\/most-active\/?$/.test(pageUrl.pathname)) {
+    return inspectYahooStock(element);
+  }
   const record = element.closest("[data-record], article, li, tr, [role='listitem']") || element;
   if (!visible(record)) return null;
   const collection = record.classList[0] && /^[a-zA-Z][a-zA-Z0-9_-]{0,80}$/.test(record.classList[0]) ? `.${record.classList[0]}` : selector(record);
@@ -94,6 +100,86 @@ function inspectHuggingFaceModel(element: Element): RecordedExtraction | null {
   };
 }
 
+function inspectHackerNewsStory(element: Element): RecordedExtraction | null {
+  const collection = "tr.athing[id]";
+  const selectedRow = element.closest("tr");
+  const record = element.closest(collection) ||
+    (selectedRow?.previousElementSibling?.matches(collection) ? selectedRow.previousElementSibling : null);
+  if (!record || !visible(record) || !/^\d+$/.test(record.id)) return null;
+  const titleSelector = ".titleline > a";
+  const titles = record.querySelectorAll(titleSelector);
+  const metadata = record.nextElementSibling;
+  const discussions = metadata?.querySelectorAll(".age > a");
+  if (titles.length !== 1 || !discussions || discussions.length !== 1) return null;
+  const title = titles[0];
+  const discussion = discussions[0];
+  if (!visible(title) || !visible(discussion) || !sanitizeText((title as HTMLElement).innerText, 200)) return null;
+  const href = title.getAttribute("href");
+  const discussionHref = discussion.getAttribute("href");
+  if (!href || !discussionHref) return null;
+  const base = element.ownerDocument.URL;
+  const articleUrl = new URL(href, base);
+  const storyUrl = new URL(discussionHref, base);
+  if (!["http:", "https:"].includes(articleUrl.protocol) || articleUrl.username || articleUrl.password ||
+      storyUrl.origin !== "https://news.ycombinator.com" || storyUrl.pathname !== "/item" ||
+      storyUrl.searchParams.get("id") !== record.id) return null;
+  return {
+    collection_selector: collection, collection_alternatives: [], collection_container: null,
+    fields: {
+      story_title: titleSelector, article_url: titleSelector,
+      // Playwright XPath keeps the observed adjacent metadata paired with its story.
+      story_url: "xpath=following-sibling::tr[1]//span[@class='age']/a[@href=concat('item?id=',ancestor::tr/preceding-sibling::tr[1]/@id)]",
+    },
+    field_specs: {
+      story_title: { type: "text", required: true, evidence: "observed", selector_alternatives: [] },
+      article_url: { type: "url", required: true, evidence: "observed", selector_alternatives: [] },
+      story_url: { type: "url", required: true, evidence: "observed", selector_alternatives: [] },
+    },
+    identity_field: "story_url", confirmed: true,
+  };
+}
+
+function inspectYahooStock(element: Element): RecordedExtraction | null {
+  const container = 'table:has(th[data-testid-header="ticker"])';
+  const collection = `${container} tbody > tr[data-testid="data-table-v2-row"]`;
+  const record = element.closest('tr[data-testid="data-table-v2-row"]');
+  if (!record || !record.matches(collection) || !visible(record)) return null;
+  const fields = {
+    symbol: 'td[data-testid-cell="ticker"] a[data-testid="table-cell-ticker"]',
+    company: 'td[data-testid-cell="companyshortname.raw"] > div',
+    price: 'td[data-testid-cell="full_day_price"] [data-testid="change"]',
+    change: 'td[data-testid-cell="full_day_change"] [data-testid="colorChange"]',
+    change_percent: 'td[data-testid-cell="full_day_change_percent"] [data-testid="colorChange"]',
+    volume: 'td[data-testid-cell="dayvolume"] [data-testid="change"]',
+    quote_url: 'td[data-testid-cell="ticker"] a[data-testid="table-cell-ticker"]',
+  };
+  const observed = Object.fromEntries(Object.entries(fields).map(([name, sel]) => {
+    const matches = record.querySelectorAll(sel);
+    const node = matches.length === 1 && visible(matches[0]) ? matches[0] : null;
+    return [name, node];
+  }));
+  if (Object.values(observed).some(node => !node || !sanitizeText((node as HTMLElement).innerText, 200)?.trim())) return null;
+  const symbol = (observed.symbol as HTMLElement).innerText.trim();
+  const href = observed.quote_url!.getAttribute("href");
+  if (!/^[A-Z0-9][A-Z0-9.^=-]{0,31}$/i.test(symbol) || !href) return null;
+  const quote = new URL(href, element.ownerDocument.URL);
+  if (quote.origin !== "https://finance.yahoo.com" || quote.pathname.replace(/\/$/, "") !== `/quote/${encodeURIComponent(symbol)}`) return null;
+  return {
+    collection_selector: collection, collection_container: container, collection_alternatives: [], fields,
+    field_specs: {
+      symbol: { type: "text", required: true, evidence: "observed", selector_alternatives: [] },
+      company: { type: "text", required: true, evidence: "observed", selector_alternatives: [] },
+      price: { type: "number", required: true, evidence: "observed", selector_alternatives: [] },
+      change: { type: "number", required: true, evidence: "observed", selector_alternatives: [] },
+      change_percent: { type: "number", unit: "%", required: true, evidence: "observed", selector_alternatives: [] },
+      // Yahoo abbreviates volume (e.g. 12.3M); retain its displayed text.
+      volume: { type: "text", required: true, evidence: "observed", selector_alternatives: [] },
+      quote_url: { type: "url", required: true, evidence: "observed", selector_alternatives: [] },
+    },
+    identity_field: "symbol", confirmed: true,
+  };
+}
+
 export class ExtractionMode {
   private host: HTMLDivElement | null = null;
   private selected: RecordedExtraction | null = null;
@@ -104,7 +190,11 @@ export class ExtractionMode {
     this.stop();
     const active = document.activeElement;
     this.focusBefore = (active?.shadowRoot?.activeElement || active) as HTMLElement | null;
-    for (const record of Array.from(document.querySelectorAll("[data-record], article, li, tr, [role='listitem']")).filter(visible).slice(0, 50)) {
+    const pageUrl = new URL(document.URL);
+    const recordSelector = pageUrl.origin === "https://news.ycombinator.com" && pageUrl.pathname === "/newest"
+      ? "tr.athing[id]" : pageUrl.origin === "https://finance.yahoo.com" && /^\/markets\/stocks\/most-active\/?$/.test(pageUrl.pathname)
+        ? 'tr[data-testid="data-table-v2-row"]' : "[data-record], article, li, tr, [role='listitem']";
+    for (const record of Array.from(document.querySelectorAll(recordSelector)).filter(visible).slice(0, 50)) {
       this.tabIndices.set(record, record.getAttribute("tabindex"));
       record.setAttribute("tabindex", "0");
     }

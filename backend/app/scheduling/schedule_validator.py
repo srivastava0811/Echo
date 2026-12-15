@@ -54,7 +54,7 @@ def validate_schedule_for_origins(
         is_demo_wf = is_demo_origin_set(workflow_origins, allowed_demo_origins)
         # Explicit public demo exception; other external websites retain their limits.
         allows_short_intervals = is_demo_origin_set(
-            workflow_origins, allowed_demo_origins + ["https://huggingface.co"]
+            workflow_origins, allowed_demo_origins + ["https://huggingface.co", "https://news.ycombinator.com", "https://finance.yahoo.com"]
         )
         if schedule.interval_seconds is not None:
             if schedule.interval_seconds < 60 * min_external_interval_minutes:
@@ -63,7 +63,7 @@ def validate_schedule_for_origins(
                         code="SCHEDULE_FREQUENCY_RESTRICTED",
                         message=(
                             "High-frequency demo intervals (30s or 60s) are only permitted "
-                            "for authorized local demonstration websites and Hugging Face."
+                            "for authorized local demonstration websites, Hugging Face, Hacker News and Yahoo Finance."
                         ),
                         status_code=422,
                     )

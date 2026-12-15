@@ -9,13 +9,16 @@ from app.scheduling.schedule_validator import validate_schedule_for_origins
 def test_public_execution_origin_can_be_recorded_without_becoming_a_local_demo():
     settings = Settings(_env_file=None)
     assert "https://huggingface.co" in settings.authorized_recording_origins
+    assert "https://news.ycombinator.com" in settings.authorized_recording_origins
+    assert "https://finance.yahoo.com" in settings.authorized_recording_origins
     assert "https://huggingface.co" not in settings.allowed_demo_origins
 
 
 @pytest.mark.parametrize("seconds", [30, 60])
-def test_huggingface_supports_short_demo_intervals(seconds):
+@pytest.mark.parametrize("origin", ["https://huggingface.co", "https://news.ycombinator.com", "https://finance.yahoo.com"])
+def test_public_demo_supports_short_demo_intervals(seconds, origin):
     schedule = ScheduleConfig(schedule_type="interval", interval_seconds=seconds)
-    assert validate_schedule_for_origins(schedule, workflow_origins=["https://huggingface.co"],
+    assert validate_schedule_for_origins(schedule, workflow_origins=[origin],
         allowed_demo_origins=["http://localhost:8080"]) == schedule
 
 

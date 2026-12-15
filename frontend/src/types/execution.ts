@@ -138,6 +138,13 @@ export interface ExecutionSummaryItem {
   total_steps: number;
   output_count: number;
   snapshot_id?: string | null;
+  change_summary?: {
+    state: "changed" | "unchanged" | "baseline" | "unavailable";
+    added: number;
+    modified: number;
+    removed: number;
+    baseline_execution_id?: string | null;
+  } | null;
 }
 
 export interface ExecutionListResponse {

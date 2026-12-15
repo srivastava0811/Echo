@@ -92,7 +92,7 @@ async function openFallbackReviewWindow(): Promise<void> {
 async function injectContentScriptIntoOpenAuthorizedTabs(): Promise<void> {
   try {
     const tabs = await chrome.tabs.query({
-      url: ["http://localhost/*", "http://127.0.0.1/*", "https://huggingface.co/*"],
+      url: ["http://localhost/*", "http://127.0.0.1/*", "https://huggingface.co/*", "https://news.ycombinator.com/*", "https://finance.yahoo.com/*"],
     });
     for (const tab of tabs) {
       if (tab.id !== undefined && isAuthorizedOrigin(tab.url, undefined, { incognito: tab.incognito })) {

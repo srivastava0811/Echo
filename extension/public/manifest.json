@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Echo Recorder",
   "version": "0.1.0",
-  "description": "Echo browser interaction recorder for authorized demonstration sites and Hugging Face.",
+  "description": "Echo browser interaction recorder for authorized demonstration sites, Hugging Face, Hacker News and Yahoo Finance.",
   "permissions": [
     "storage",
     "activeTab",
@@ -12,7 +12,9 @@
   "host_permissions": [
     "http://localhost/*",
     "http://127.0.0.1/*",
-    "https://huggingface.co/*"
+    "https://huggingface.co/*",
+    "https://news.ycombinator.com/*",
+    "https://finance.yahoo.com/*"
   ],
   "incognito": "not_allowed",
   "background": {
@@ -38,7 +40,9 @@
       "matches": [
         "http://localhost/*",
         "http://127.0.0.1/*",
-        "https://huggingface.co/*"
+        "https://huggingface.co/*",
+        "https://news.ycombinator.com/*",
+        "https://finance.yahoo.com/*"
       ],
       "js": [
         "content.js"

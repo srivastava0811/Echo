@@ -74,7 +74,7 @@ export interface RecordedExtraction {
   collection_container?: string | null;
   collection_alternatives?: string[];
   fields: Record<string, string>;
-  field_specs: Record<string, { type: "text" | "integer" | "number" | "currency" | "boolean" | "url" | "date"; required: boolean; evidence: "observed"; selector_alternatives: string[]; currency?: string; label?: string }>;
+  field_specs: Record<string, { type: "text" | "integer" | "number" | "currency" | "boolean" | "url" | "date"; required: boolean; evidence: "observed"; selector_alternatives: string[]; currency?: string; unit?: string; label?: string }>;
   identity_field?: string | null;
   confirmed: boolean;
 }

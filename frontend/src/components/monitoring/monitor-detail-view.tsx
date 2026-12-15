@@ -7,22 +7,18 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
   Pause,
   Pencil,
   Play,
   RefreshCw,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import { MonitorConfigDialog } from "@/components/monitoring/monitor-config-dialog";
+import { MonitorHistoryEntry } from "@/components/monitoring/monitor-history-entry";
 import { MonitorStatusBadge } from "@/components/monitoring/monitor-status";
 import { ReportView } from "@/components/reports/report-view";
 import { ComparisonResultPanel } from "@/components/results/comparison-result";
 import { ErrorState } from "@/components/shared/error-state";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -33,7 +29,7 @@ import type { ExecutionSummaryItem } from "@/types/execution";
 import type { MonitorRecord } from "@/types/phase4";
 import type { ExecutionReport, SnapshotComparisonResult } from "@/types/phase3";
 import type { WorkflowRecord } from "@/types/workflow";
-import { formatDurationMs, formatTimestamp } from "@/utils/format";
+import { formatTimestamp } from "@/utils/format";
 
 export function MonitorDetailView({ monitorId }: { monitorId: string }) {
   const router = useRouter();
@@ -290,38 +286,7 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
         ) : (
           <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
             {history.map((item) => (
-              <div
-                key={item.execution_id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px]"
-              >
-                <div className="flex items-center gap-2.5">
-                  {item.status === "running" || item.status === "queued" || item.status === "awaiting_approval" ? (
-                    <Clock className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                  ) : item.status === "completed" || item.status === "succeeded" ? (
-                    <CheckCircle2 className="h-4 w-4 text-status-success" aria-hidden="true" />
-                  ) : (
-                    <XCircle className="h-4 w-4 text-status-error" aria-hidden="true" />
-                  )}
-                  <span className="font-medium text-ink-primary tabular-nums">
-                    {formatTimestamp(item.started_at)}
-                  </span>
-                  <Badge variant="secondary">
-                    {item.trigger_type === "manual" ? "Run now" : "Scheduled"}
-                  </Badge>
-                  <Badge variant="secondary">{item.status}</Badge>
-                </div>
-
-                <div className="flex items-center gap-3 text-[12px] text-ink-muted tabular-nums">
-                  <span>{formatDurationMs(item.duration_ms)}</span>
-                  <Link
-                    href={`/executions/${encodeURIComponent(item.execution_id)}`}
-                    className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
-                  >
-                    <span>View report</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
+              <MonitorHistoryEntry key={item.execution_id} item={item} />
             ))}
           </div>
         )}

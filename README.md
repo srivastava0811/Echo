@@ -2,13 +2,13 @@
 
 Echo is an intelligent, agentic browser automation platform that learns workflows by observing users demonstrate tasks once and transforms those demonstrations into reusable, editable, executable, and self-healing automation workflows.
 
-> **Current milestone: Phase 5 — Intelligence Hardening and Echo Demo Lab**
+> **Record, review, run and monitor browser workflows**
 >
 > Echo includes browser recording, the existing four AI agents, deterministic workflow compilation, explicit workflow approval, reusable Playwright execution, structured extraction with completeness/type checks, observed-selector repairs, historical comparison, local scheduling, grounded reports and in-app notifications.
 >
 > Review supports lightweight corrections and reapproval. The optional extension Extract Data mode captures visible field evidence. The local Demo Lab has separate real website mutations and reset controls. Monitoring requires the backend and host to remain running.
 >
-> Start with the [Demo Guide](docs/DEMO_GUIDE.md), inspect the [measured benchmarks](docs/BENCHMARK_RESULTS.md), and read the [Phase 5 report](docs/PHASE_5_REPORT.md) for validation and remaining limitations. Full Chrome installation and presentation rehearsal remain manual. Optional local embeddings are not required for the demonstration.
+> Start with the [Demo Guide](docs/DEMO_GUIDE.md) for the local catalog and public Hugging Face, Hacker News and Yahoo Finance workflows. Monitoring includes automatic refresh, per-run change markers and expandable before-and-after comparisons. See the [measured benchmarks](docs/BENCHMARK_RESULTS.md) for evaluation details. Chrome extension installation remains manual.
 
 ---
 
@@ -173,17 +173,13 @@ backend/.venv/bin/python scripts/generate_schemas.py
 
 ## Documentation Index
 
-- [Phase 5 Development Report](docs/PHASE_5_REPORT.md)
 - [Echo Demo Lab Guide](docs/DEMO_GUIDE.md)
-- [Current Demo Readiness and Follow-up Fixes](docs/DEMO_READINESS.md)
 - [Measured Benchmark Results](docs/BENCHMARK_RESULTS.md)
-- [Persistent Phase 5 Plan](PHASE_5_PLAN.md)
 
 - [Architecture Overview](docs/architecture.md)
-- [Agent Architecture (Phase 2)](docs/agent-architecture.md)
-- [Browser Execution Engine (Phase 2)](docs/execution-engine.md)
+- [Agent Architecture](docs/agent-architecture.md)
+- [Browser Execution Engine](docs/execution-engine.md)
 - [Obsidian Precision Design System & Future Canvases](docs/design-system.md)
 - [Workflow JSON Schema](docs/workflow-schema.md)
 - [Recording System](docs/recording-system.md)
 - [Privacy & Security](docs/privacy-and-security.md)
-- [Development Plan & Phase Roadmap](docs/development-plan.md)

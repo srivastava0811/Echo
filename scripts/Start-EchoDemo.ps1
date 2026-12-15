@@ -20,7 +20,7 @@ $processes = @()
 try {
     $env:SQLITE_DB_PATH = Join-Path $sessionDir 'echo.db'
     $env:ALLOWED_DEMO_ORIGINS = "http://localhost:$DemoPort,http://127.0.0.1:$DemoPort"
-    $env:ALLOWED_EXECUTION_ORIGINS = "$($env:ALLOWED_DEMO_ORIGINS),https://huggingface.co"
+    $env:ALLOWED_EXECUTION_ORIGINS = "$($env:ALLOWED_DEMO_ORIGINS),https://huggingface.co,https://news.ycombinator.com,https://finance.yahoo.com"
     $env:FRONTEND_ORIGINS = "http://localhost:$FrontendPort,http://127.0.0.1:$FrontendPort"
     $env:DEMO_PORT = [string]$DemoPort
     $env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:$BackendPort/api/v1"

@@ -183,7 +183,7 @@ function render(): void {
     openDemoLink.classList.toggle("hidden", currentTabAuthorized);
     idleGuidance.textContent = currentTabAuthorized
       ? "Manual capture only. Passwords, hidden inputs, tokens, and unrecognized fields are excluded automatically."
-      : "Open Hugging Face or the local demonstration catalog in a standard tab to start recording.";
+      : "Open Hugging Face, Hacker News, Yahoo Finance or the local demonstration catalog in a standard tab to start recording.";
   }
 
   if (showActive) {

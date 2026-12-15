@@ -1,6 +1,6 @@
 # Echo Demo Lab guide
 
-All newsroom announcements and catalog records are synthetic. Browser recording, model generation, approval, Chromium execution, recovery, snapshots, scheduling, reports and notifications are real.
+The local newsroom announcements and catalog records are synthetic. Public website demonstrations read the actual website listings. Browser recording, model generation, approval, Chromium execution, recovery, snapshots, scheduling, reports and notifications are real.
 
 ## Prerequisites and setup
 
@@ -106,7 +106,41 @@ After a production build, `scripts/verify_phase5_ui.py <measured-demo-db>` rende
 
 ## Backup: product catalog
 
-The repeated-modal catalog regression now records search, details open/close, sorting, another details open/close, and explicit extraction. Live Gemini generation and changed-input browser execution passed. Trusted assembly preserves all demonstrated control actions rather than collapsing nonadjacent clicks. Reload the rebuilt extension before a new recording; old saved drafts need regeneration/review to use the corrected assembly. See [DEMO_READINESS.md](DEMO_READINESS.md) for follow-up evidence and remaining rehearsal items.
+The repeated-modal catalog regression records search, details open/close, sorting, another details open/close, and explicit extraction. Trusted assembly preserves all demonstrated control actions rather than collapsing nonadjacent clicks. Reload the rebuilt extension before a new recording; old saved drafts need regeneration/review to use the corrected assembly.
+
+## Public website demonstrations
+
+The extension and backend explicitly authorize these public websites alongside the local Demo Lab:
+
+| Website | Start page | Extraction fields | Monitor condition |
+|---|---|---|---|
+| Hugging Face | [Recently created models](https://huggingface.co/models?sort=created) | `repository_name`, `repository_url` | New item discovered |
+| Hacker News | [Newest stories](https://news.ycombinator.com/newest) | `story_title`, `article_url`, `story_url` | New item discovered |
+| Yahoo Finance | [Most Active stocks](https://finance.yahoo.com/markets/stocks/most-active/) | `symbol`, `company`, `price`, `change`, `change_percent`, `volume`, `quote_url` | Selected field changes → `price` |
+
+Reload Echo Recorder in `chrome://extensions` after building it and accept any requested site permissions. Refresh the target tab. Start recording, choose **Extract Data**, select a model card, story or stock row, confirm the fields, then stop and submit. Extraction selection blocks the underlying link action. Generate the workflow, review its validation and fields, explicitly approve, then run manually before authorizing monitoring.
+
+Keep the identity field: `repository_url` for Hugging Face, `story_url` for Hacker News, and `symbol` for Yahoo. These distinguish records even when the listing order changes. The public demos support 30-second and 60-second presets; other external websites retain a 15-minute minimum. The backend and host must remain running.
+
+Each scenario samples the first page. Items leaving that page may appear as removals. Hugging Face includes community and test repositories, and new repositories or stories are not guaranteed on every check. Yahoo supplies the displayed quote timing; periodic checks are not an exchange tick stream. Rehearse while the relevant market is active. Price and daily change are numeric; percentage change uses percentage points with `%` metadata. Volume retains Yahoo's abbreviated text. Bare displayed prices have no inferred currency, so leave the currency/unit box empty for `price` conditions. Threshold rules apply to any matching extracted stock.
+
+## Reading monitoring history
+
+Changed runs show a highlighted **N changes** marker with added, updated and removed counts. Click it to expand that run's comparison: previous/current field values, new or removed record details, and a link to the previous validated run. Unchanged runs show **No changes**; baseline and unavailable comparisons have distinct labels. Historical runs are compared with their preceding compatible snapshot, never a newer run. If snapshots have expired under retention, comparison is unavailable.
+
+Visible monitoring pages refresh every five seconds without closing expanded history. Expanding a comparison makes no AI call and does not generate a report. Notification rules can be narrower than all detected changes, so a history marker does not necessarily mean a notification was sent.
+
+## Public website verification
+
+These checks create isolated artifact databases and use actual website content. Add `--live` for configured Gemini generation; without it, generation uses labeled fixtures. The scheduled checks use deterministic reporting and pause their test monitor afterward.
+
+```powershell
+.\backend\.venv\Scripts\python.exe scripts/verify_huggingface.py --live
+.\backend\.venv\Scripts\python.exe scripts/verify_hackernews.py --live
+.\backend\.venv\Scripts\python.exe scripts/verify_yahoo.py --live
+```
+
+For a read-only browser check of existing local history, run `scripts/verify_monitor_history.py` with the backend Python interpreter. It requires a retained changed run and creates no executions or model calls. Network access, regional consent screens and provider quotas can affect live checks.
 
 Use `http://127.0.0.1:8080/` and the same recorder flow: search **Laptop**, demonstrate product card extraction, then execute with **Monitor**. Review name, price and availability fields. For numeric price monitoring explicitly choose the currency type and **USD**; ambiguous currency is not inferred from a dollar sign alone. Set a threshold appropriate to the actual synthetic result, establish the baseline, authorize a local schedule, then select **Reduce product prices $25** in the control panel.
 

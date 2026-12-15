@@ -2,6 +2,8 @@ export const DEFAULT_ALLOWED_DEMO_ORIGINS = [
   "http://localhost:8080",
   "http://127.0.0.1:8080",
   "https://huggingface.co",
+  "https://news.ycombinator.com",
+  "https://finance.yahoo.com",
 ] as const;
 
 export const DEFAULT_BACKEND_API_BASE_URL = "http://127.0.0.1:8000/api/v1";

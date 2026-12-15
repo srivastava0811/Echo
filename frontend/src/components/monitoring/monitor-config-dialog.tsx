@@ -133,7 +133,7 @@ export function MonitorConfigDialog({
   const origins = activeWorkflow?.definition.permissions.allowed_origins ?? [];
   const isLocalDemo = isLocalhostDemoOrigins(origins);
   const allowDemoIntervals = origins.length > 0 && origins.every((origin) =>
-    isLocalhostDemoOrigins([origin]) || /^https:\/\/huggingface\.co\/?$/i.test(origin)
+    isLocalhostDemoOrigins([origin]) || /^https:\/\/(huggingface\.co|news\.ycombinator\.com|finance\.yahoo\.com)\/?$/i.test(origin)
   );
 
   const [name, setName] = useState("");
@@ -462,7 +462,7 @@ export function MonitorConfigDialog({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-ink-primary">Schedule</span>
                 {allowDemoIntervals ? (
-                  <Badge variant="info">{isLocalDemo ? "Local demo intervals unlocked" : "Hugging Face demo intervals unlocked"}</Badge>
+                  <Badge variant="info">{isLocalDemo ? "Local demo intervals unlocked" : origins.includes("https://finance.yahoo.com") ? "Yahoo Finance demo intervals unlocked" : origins.includes("https://news.ycombinator.com") ? "Hacker News demo intervals unlocked" : "Hugging Face demo intervals unlocked"}</Badge>
                 ) : null}
               </div>
 

@@ -295,17 +295,24 @@ describe("Phase 4 Monitoring, Notifications, Analytics & Canvas UI", () => {
     expect(saveBtn).not.toBeDisabled();
   });
 
-  it.each([30, 60])("saves a Hugging Face monitor at %s seconds with sufficient hourly capacity", async (seconds) => {
+  it.each([
+    { site: "Hugging Face", origin: "https://huggingface.co", seconds: 30 },
+    { site: "Hugging Face", origin: "https://huggingface.co", seconds: 60 },
+    { site: "Hacker News", origin: "https://news.ycombinator.com", seconds: 30 },
+    { site: "Hacker News", origin: "https://news.ycombinator.com", seconds: 60 },
+    { site: "Yahoo Finance", origin: "https://finance.yahoo.com", seconds: 30 },
+    { site: "Yahoo Finance", origin: "https://finance.yahoo.com", seconds: 60 },
+  ])("saves a $site monitor at $seconds seconds with sufficient hourly capacity", async ({ site, origin, seconds }) => {
     const workflow = structuredClone(SAMPLE_WORKFLOW);
-    workflow.definition.permissions.allowed_origins = ["https://huggingface.co"];
+    workflow.definition.permissions.allowed_origins = [origin];
     const monitor = structuredClone(SAMPLE_MONITOR);
-    monitor.authorized_origins = ["https://huggingface.co"];
+    monitor.authorized_origins = [origin];
     monitor.schedule.interval_seconds = null;
     monitor.schedule.interval_minutes = 15;
     monitor.execution_policy.max_runs_per_hour = 12;
     const update = vi.spyOn(monitorsService, "update").mockResolvedValue(monitor);
     render(<MonitorConfigDialog open workflow={workflow} existingMonitor={monitor} onClose={vi.fn()} onSaved={vi.fn()} />);
-    expect(screen.getByText("Hugging Face demo intervals unlocked")).toBeInTheDocument();
+    expect(screen.getByText(`${site} demo intervals unlocked`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: `Every ${seconds}s (Demo)` }));
     expect(screen.getByTestId("human-schedule-summary")).toHaveTextContent(`every ${seconds} seconds`);
     fireEvent.click(screen.getByTestId("recurring-auth-checkbox"));

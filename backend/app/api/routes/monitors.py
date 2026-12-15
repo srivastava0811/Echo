@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from app.schemas.execution import ExecutionListResponse, ExecutionRecord
+from app.schemas.execution import ExecutionChangeSummary, ExecutionListResponse, ExecutionRecord
 from app.schemas.monitor import (
     MonitorCreateRequest,
     MonitorListResponse,
@@ -92,6 +92,25 @@ def get_monitor_history(
     """Return execution history associated with this monitor."""
     request.app.state.monitoring_manager.get_monitor(monitor_id)
     items = request.app.state.execution_repo.list_by_monitor(monitor_id, limit=limit)
+    for item in items:
+        if item.status.value not in {"completed", "succeeded"}:
+            continue
+        record = request.app.state.execution_repo.get_by_id(item.execution_id)
+        if record is None:
+            continue
+        comparison = request.app.state.orchestrator.reporting_service.compare_execution_to_baseline(record)
+        if comparison.compatible:
+            added, modified, removed = len(comparison.added), len(comparison.modified), len(comparison.removed)
+            item.change_summary = ExecutionChangeSummary(
+                state="changed" if added + modified + removed else "unchanged",
+                added=added, modified=modified, removed=removed,
+                baseline_execution_id=comparison.baseline_execution_id,
+            )
+        else:
+            item.change_summary = ExecutionChangeSummary(
+                state="baseline" if item.snapshot_id and comparison.reason and
+                    comparison.reason.startswith("No compatible previous") else "unavailable"
+            )
     return ExecutionListResponse(items=items, total=len(items))
 
 
