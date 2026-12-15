@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from app.agents.workflow_builder.schemas import WorkflowBuilderDraft
+from app.agents.workflow_builder.demonstrated import restore_demonstrated_sequence
 from app.schemas.action import ActionParameters, ValidationCondition, ValidationConditionType, WorkflowActionType
 from app.schemas.variable import WorkflowOutputDefinition
 from app.schemas.execution import ExecutionSettings
@@ -44,8 +45,8 @@ def assemble_trusted_workflow(
     wf_id = workflow_id or f"wf_{uuid4().hex[:12]}"
     event_by_id = {evt.id: evt for evt in session.events}
 
-    # Ensure linear next_step pointers, enrich missing selectors, and downgrade selector-less element checks
-    steps = list(draft.steps)
+    # Preserve every demonstrated control action, including repeated interactions.
+    steps, assembly_corrections = restore_demonstrated_sequence(draft, session)
     outputs = list(draft.outputs)
     for event in session.events:
         spec = event.parameters.extraction
@@ -150,7 +151,7 @@ def assemble_trusted_workflow(
         created_at=now,
         updated_at=now,
         source_recording_id=session.id,
-        metadata=WorkflowMetadata(recording_event_order=[e.id for e in session.events]),
+        metadata=WorkflowMetadata(recording_event_order=[e.id for e in session.events], assembly_corrections=assembly_corrections),
         entry_step=steps[0].id,
         inputs=draft.inputs,
         outputs=outputs,

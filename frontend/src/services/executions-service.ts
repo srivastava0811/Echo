@@ -82,6 +82,12 @@ export const executionsService = {
     );
   },
 
+  getExistingReport(executionId: string): Promise<ExecutionReport> {
+    return apiRequest<ExecutionReport>(
+      `/executions/${encodeURIComponent(executionId)}/report?generate_if_missing=false`
+    );
+  },
+
   generateReport(
     executionId: string,
     payload: ReportGenerateRequest

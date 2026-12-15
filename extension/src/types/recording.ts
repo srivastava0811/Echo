@@ -65,6 +65,7 @@ export interface RecordedEventParameters {
   scroll_y?: number | null;
   scroll_direction?: "up" | "down" | "left" | "right" | null;
   submit_method?: string | null;
+  trigger_event_id?: string | null;
   button?: "left" | "middle" | "right" | null;
 }
 

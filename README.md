@@ -175,6 +175,7 @@ backend/.venv/bin/python scripts/generate_schemas.py
 
 - [Phase 5 Development Report](docs/PHASE_5_REPORT.md)
 - [Echo Demo Lab Guide](docs/DEMO_GUIDE.md)
+- [Current Demo Readiness and Follow-up Fixes](docs/DEMO_READINESS.md)
 - [Measured Benchmark Results](docs/BENCHMARK_RESULTS.md)
 - [Persistent Phase 5 Plan](PHASE_5_PLAN.md)
 

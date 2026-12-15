@@ -11,6 +11,7 @@ from app.schemas.execution import (
     StepValidationOutcome,
 )
 from app.schemas.selector import SelectorType
+from app.engine.element_resolver import _parse_role_selector
 
 
 def _locator_from_selector(page: Page, sel_type: SelectorType, sel_value: str) -> Locator:
@@ -23,8 +24,8 @@ def _locator_from_selector(page: Page, sel_type: SelectorType, sel_value: str) -
     if sel_type == SelectorType.TEXT:
         return page.get_by_text(sel_value)
     if sel_type == SelectorType.ROLE:
-        role, _, name = sel_value.partition(":")
-        return page.get_by_role(role.strip(), name=name.strip() or None)
+        role, name = _parse_role_selector(sel_value)
+        return page.get_by_role(role, name=name, exact=True) if name else page.get_by_role(role)
     return page.locator(sel_value)
 
 

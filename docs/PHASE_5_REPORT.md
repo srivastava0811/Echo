@@ -1,5 +1,7 @@
 # Echo Phase 5 development report
 
+December 15 interactive follow-up: catalog repeated-action generation and monitoring auto-refresh were fixed and verified after this original evaluation. See [DEMO_READINESS.md](DEMO_READINESS.md) for current behavior, separate live/fixture evidence and presentation-machine rehearsal items. The original measurements below are retained unchanged.
+
 Phase 5's essential vertical slice is implemented and repeatedly demonstrated with real models, real browser recording/execution, persisted snapshots, real scheduled dispatches, observed extraction repair, historical comparison, reports and linked notifications. The four-agent architecture, local execution model, linear workflows and Obsidian Studio remain intact. Phase 6 was not started.
 
 ## Initial audit

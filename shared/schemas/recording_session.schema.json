@@ -626,6 +626,19 @@
           "default": null,
           "title": "Submit Method"
         },
+        "trigger_event_id": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trigger Event Id"
+        },
         "url": {
           "anyOf": [
             {

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
+import re
 from typing import Any
 
 from playwright.async_api import Locator, Page
@@ -41,6 +43,14 @@ class ElementResolutionError(Exception):
 
 def _parse_role_selector(value: str) -> tuple[str, str | None]:
     """Parse stored role selector strings such as 'button:Search' or 'textbox[name=Search]'."""
+    named = re.fullmatch(r"([a-z][a-z0-9_-]*)\[name=(.*)\]", value.strip(), re.I)
+    if named:
+        name = named.group(2).strip()
+        if name.startswith('"'):
+            name = json.loads(name)
+        elif len(name) >= 2 and name[0] == name[-1] == "'":
+            name = name[1:-1]
+        return named.group(1), name or None
     if ":" in value:
         role_part, name_part = value.split(":", 1)
         return role_part.strip(), name_part.strip() or None

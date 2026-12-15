@@ -500,7 +500,7 @@ class EchoOrchestrator:
                 RunEventType.APPROVAL_REQUIRED,
                 "user_approval",
                 "waiting",
-                "Workflow draft ready for human review and approval",
+                "Workflow draft ready for human review and approval" if validation_res.valid else "Draft saved; correct blocking validation issues before approval",
                 metadata={
                     "workflow_id": wf_record.id,
                     "proposed_actions_count": wf_record.proposed_actions_count,
@@ -518,7 +518,7 @@ class EchoOrchestrator:
                 RunEventType.GENERATION_COMPLETED,
                 "user_approval",
                 "waiting",
-                f"Generated workflow draft '{wf_record.name}' ({wf_record.id})",
+                f"Generated workflow draft '{wf_record.name}' ({wf_record.id})" + ("; corrections required" if not validation_res.valid else ""),
                 duration_ms=run_record.duration_ms,
                 metadata={
                     "workflow_id": wf_record.id,
@@ -526,6 +526,7 @@ class EchoOrchestrator:
                     "total_input_tokens": run_record.total_input_tokens,
                     "total_output_tokens": run_record.total_output_tokens,
                     "estimated_cost_usd": round(run_record.estimated_cost_usd, 6),
+                    "workflow_valid": validation_res.valid,
                 },
             )
 

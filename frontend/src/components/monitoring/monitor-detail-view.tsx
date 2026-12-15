@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useRefreshLoop } from "@/hooks/use-refresh-loop";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Clock,
   ExternalLink,
   Pause,
   Pencil,
@@ -44,42 +46,54 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const artifactCache = useRef<{ executionId: string | null; report: ExecutionReport | null; comparison: SnapshotComparisonResult | null }>({ executionId: null, report: null, comparison: null });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadData = useCallback(async (isCurrent: () => boolean, background: boolean) => {
+    if (!background) setLoading(true);
     try {
       const [mon, hist] = await Promise.all([
         monitorsService.getById(monitorId),
         monitorsService.history(monitorId),
       ]);
-      setMonitor(mon);
-      setHistory(hist.items);
 
       const wf = await workflowsService.getById(mon.workflow_id).catch(() => null);
-      setWorkflow(wf);
-
+      const sameExecution = artifactCache.current.executionId === mon.last_execution_id;
+      let report: ExecutionReport | null = sameExecution ? artifactCache.current.report : null;
+      let comparison: SnapshotComparisonResult | null = sameExecution ? artifactCache.current.comparison : null;
       if (mon.last_execution_id) {
         const [rptRes, cmpRes] = await Promise.allSettled([
-          executionsService.getReport(mon.last_execution_id),
+          executionsService.getExistingReport(mon.last_execution_id),
           executionsService.getComparison(mon.last_execution_id),
         ]);
-        if (rptRes.status === "fulfilled") setLatestReport(rptRes.value);
-        if (cmpRes.status === "fulfilled") setLatestComparison(cmpRes.value);
+        if (rptRes.status === "fulfilled") report = rptRes.value;
+        if (cmpRes.status === "fulfilled") comparison = cmpRes.value;
       }
+      if (!isCurrent()) return;
+      artifactCache.current = { executionId: mon.last_execution_id ?? null, report, comparison };
+      setMonitor(mon);
+      setHistory(hist.items);
+      setWorkflow(wf);
+      setLatestReport(report);
+      setLatestComparison(comparison);
+      setError(null);
+      setRefreshError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load monitor.");
+      if (!isCurrent()) return;
+      const message = err instanceof Error ? err.message : "Unable to load monitor.";
+      if (background) setRefreshError(message);
+      else setError(message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [monitorId]);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const refresh = useRefreshLoop(loadData, editOpen || busy);
 
   async function handlePauseResume() {
     if (!monitor) return;
+    setBusy(true);
     try {
       const updated =
         monitor.lifecycle_status === "active"
@@ -95,6 +109,8 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
         title: err instanceof Error ? err.message : "Could not change monitor state",
         tone: "error",
       });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -127,7 +143,7 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
       <ErrorState
         title="Monitor unavailable"
         message={error || "Monitor not found."}
-        onRetry={() => void loadData()}
+        onRetry={() => void refresh()}
       />
     );
   }
@@ -189,7 +205,7 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Configure</span>
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => void loadData()}>
+          <Button size="sm" variant="ghost" aria-label="Refresh monitor" onClick={() => void refresh()}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
           <Button size="sm" variant="ghost" onClick={() => void handleDelete()}>
@@ -197,6 +213,8 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
           </Button>
         </div>
       </header>
+
+      <p role="status" className="text-[12px] text-ink-muted">{refreshError ? `Updates interrupted: ${refreshError} Showing the last loaded data; retrying automatically.` : "Updates automatically every 5 seconds while this page is visible."}</p>
 
       {monitor.attention_reason ? (
         <div className="flex items-start gap-2.5 rounded-panel border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 text-[13.5px]">
@@ -246,7 +264,7 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
 
       {/* Latest Report & Historical Comparison */}
       {latestReport ? (
-        <section className="space-y-3">
+        <section className="space-y-3" data-testid="latest-monitor-findings" data-execution-id={latestReport.execution_id}>
           <h2 className="text-[16px] font-semibold text-ink-primary">Latest Findings</h2>
           <ReportView
             report={latestReport}
@@ -277,7 +295,9 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[13px]"
               >
                 <div className="flex items-center gap-2.5">
-                  {item.status === "completed" || item.status === "succeeded" ? (
+                  {item.status === "running" || item.status === "queued" || item.status === "awaiting_approval" ? (
+                    <Clock className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                  ) : item.status === "completed" || item.status === "succeeded" ? (
                     <CheckCircle2 className="h-4 w-4 text-status-success" aria-hidden="true" />
                   ) : (
                     <XCircle className="h-4 w-4 text-status-error" aria-hidden="true" />
@@ -325,7 +345,7 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
             <p className="text-[11.5px] font-medium uppercase tracking-wide text-ink-muted">
               Persistent Inputs
             </p>
-            <p className="mt-1 font-mono text-ink-primary">
+            <p className="mt-1 break-all font-mono text-ink-primary">
               {Object.keys(monitor.persistent_inputs).length > 0
                 ? JSON.stringify(monitor.persistent_inputs)
                 : "None"}
@@ -356,7 +376,7 @@ export function MonitorDetailView({ monitorId }: { monitorId: string }) {
         workflow={workflow}
         existingMonitor={monitor}
         onClose={() => setEditOpen(false)}
-        onSaved={() => void loadData()}
+        onSaved={() => void refresh()}
       />
     </div>
   );

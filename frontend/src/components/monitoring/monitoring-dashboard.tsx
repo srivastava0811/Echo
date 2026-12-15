@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useRefreshLoop } from "@/hooks/use-refresh-loop";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -42,26 +43,24 @@ export function MonitoringDashboard() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [configOpen, setConfigOpen] = useState(false);
   const [editingMonitor, setEditingMonitor] = useState<MonitorRecord | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadData = useCallback(async (isCurrent: () => boolean, background: boolean) => {
+    if (!background) setLoading(true);
     try {
       const [monRes, wfListRes, ntfRes] = await Promise.all([
         monitorsService.list(),
         workflowsService.list(),
         notificationsService.list({ limit: 30 }),
       ]);
-      setMonitors(monRes.items);
       const discoveryTypes = new Set([
         "new_information_discovered",
         "tracked_value_changed",
         "threshold_condition_satisfied",
       ]);
-      setDiscoveries(ntfRes.items.filter((n) => discoveryTypes.has(n.notification_type)).slice(0, 5));
 
       const approvedIds = wfListRes.items
         .filter((w) => w.status === "approved")
@@ -69,17 +68,23 @@ export function MonitoringDashboard() {
       const fullWorkflows = await Promise.all(
         approvedIds.map((id) => workflowsService.getById(id).catch(() => null))
       );
+      if (!isCurrent()) return;
+      setMonitors(monRes.items);
+      setDiscoveries(ntfRes.items.filter((n) => discoveryTypes.has(n.notification_type)).slice(0, 5));
       setWorkflows(fullWorkflows.filter((w): w is WorkflowRecord => w !== null));
+      setError(null);
+      setRefreshError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load monitoring dashboard.");
+      if (!isCurrent()) return;
+      const message = err instanceof Error ? err.message : "Failed to load monitoring dashboard.";
+      if (background) setRefreshError(message);
+      else setError(message);
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const refresh = useRefreshLoop(loadData, configOpen || busyId !== null);
 
   const filtered = useMemo(() => {
     return monitors.filter((m) => {
@@ -170,7 +175,7 @@ export function MonitoringDashboard() {
   }
 
   if (error) {
-    return <ErrorState title="Monitoring unavailable" message={error} onRetry={() => void loadData()} />;
+    return <ErrorState title="Monitoring unavailable" message={error} onRetry={() => void refresh()} />;
   }
 
   return (
@@ -181,12 +186,12 @@ export function MonitoringDashboard() {
             Monitoring
           </h1>
           <p className="mt-1 text-[14px] text-ink-secondary">
-            Autonomous scheduled checks, historical change detection, and alert rules.
+            Autonomous scheduled checks, historical change detection, and alert rules. Updates automatically every 5 seconds.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void loadData()}>
+          <Button variant="outline" size="sm" onClick={() => void refresh()}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Refresh</span>
           </Button>
@@ -205,6 +210,7 @@ export function MonitoringDashboard() {
       </div>
 
       {/* Compact Workspace Summary */}
+      {refreshError ? <p role="status" className="text-[13px] text-status-warning">Updates interrupted: {refreshError} Showing the last loaded data; retrying automatically.</p> : null}
       <div className="grid divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
         <div className="px-5 py-3.5">
           <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
@@ -478,7 +484,7 @@ export function MonitoringDashboard() {
         workflows={workflows}
         existingMonitor={editingMonitor}
         onClose={() => setConfigOpen(false)}
-        onSaved={() => void loadData()}
+        onSaved={() => void refresh()}
       />
     </div>
   );

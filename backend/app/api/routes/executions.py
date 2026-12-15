@@ -135,11 +135,13 @@ def get_execution_comparison(
 
 
 @router.get("/{execution_id}/report", response_model=ExecutionReport)
-async def get_execution_report(execution_id: str, request: Request) -> ExecutionReport:
+async def get_execution_report(execution_id: str, request: Request, generate_if_missing: bool = True) -> ExecutionReport:
     """Retrieve persisted report for an execution, generating a deterministic one if absent."""
     existing = request.app.state.report_repo.get_latest_by_execution(execution_id)
     if existing is not None:
         return existing
+    if not generate_if_missing:
+        raise AppError(code="REPORT_NOT_READY", message="The execution report is not available yet.", status_code=404)
     return await request.app.state.orchestrator.generate_report_for_execution(execution_id)
 
 

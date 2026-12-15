@@ -27,6 +27,7 @@ export class BrowserEventCapturer {
   private active = false;
   private scrollTimer: number | null = null;
   private lastRecordedScrollY = 0;
+  private lastClick: { id: string; element: Element; at: number } | null = null;
 
   constructor(private readonly onCapture: (event: CapturedEventPayload) => void) {}
 
@@ -37,6 +38,7 @@ export class BrowserEventCapturer {
   start(): void {
     if (this.active) return;
     this.active = true;
+    this.lastClick = null;
     this.lastRecordedScrollY = Math.round(window.scrollY || 0);
 
     document.addEventListener("click", this.handleClick, true);
@@ -72,7 +74,7 @@ export class BrowserEventCapturer {
     element: Element | null,
     parameters: RecordedEventParameters,
     semanticContext?: string | null
-  ): void {
+  ): string | undefined {
     if (!this.active) return;
 
     let metadata = null;
@@ -88,8 +90,9 @@ export class BrowserEventCapturer {
       metadata.selectors = selectors;
     }
 
+    const id = generateEventId();
     this.onCapture({
-      id: generateEventId(),
+      id,
       timestamp: new Date().toISOString(),
       type,
       page_url: sanitizeUrl(window.location.href),
@@ -100,6 +103,7 @@ export class BrowserEventCapturer {
       semantic_context: sanitizeText(semanticContext, 300),
       structural_context: element ? boundedContext(element) : null,
     });
+    return id;
   }
 
   private readonly handleClick = (event: MouseEvent): void => {
@@ -130,12 +134,13 @@ export class BrowserEventCapturer {
     const buttonName =
       event.button === 1 ? "middle" : event.button === 2 ? "right" : "left";
 
-    this.emit(
+    const id = this.emit(
       "click",
       target,
       { button: buttonName },
       `Clicked ${sanitizeText(target.textContent, 80) || tag}`
     );
+    this.lastClick = id ? { id, element: target, at: Date.now() } : null;
   };
 
   private readonly handleChange = (event: Event): void => {
@@ -231,9 +236,12 @@ export class BrowserEventCapturer {
     this.emit(
       "submit",
       target,
-      { submit_method: (target.method || "get").toLowerCase() },
+      { submit_method: (target.method || "get").toLowerCase(),
+        trigger_event_id: this.lastClick && event.submitter === this.lastClick.element && Date.now() - this.lastClick.at < 1000
+          ? this.lastClick.id : undefined },
       "Submitted form"
     );
+    this.lastClick = null;
   };
 
   private readonly handleScroll = (): void => {

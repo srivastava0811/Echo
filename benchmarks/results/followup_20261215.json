@@ -1,0 +1,79 @@
+{
+  "date_local": "2026-12-15 America/New_York",
+  "phase5_checkpoint": "af0d493",
+  "evidence": {
+    "catalog_fixture": {
+      "source": "artifacts/catalog/20261215T190428253513Z_fixture/results.json",
+      "passed": true,
+      "mode": "deliberately_broken_model_fixture",
+      "generation_ms": 213,
+      "modal_actions": 4,
+      "executions": [
+        {
+          "query": "Laptop",
+          "status": "completed",
+          "duration_ms": 1188,
+          "record_count": 4
+        },
+        {
+          "query": "Pro",
+          "status": "completed",
+          "duration_ms": 902,
+          "record_count": 4
+        }
+      ]
+    },
+    "catalog_live": {
+      "source": "artifacts/catalog/20261215T190454648711Z_live/results.json",
+      "passed": true,
+      "mode": "live_models",
+      "generation_ms": 35746,
+      "modal_actions": 4,
+      "executions": [
+        {
+          "query": "Laptop",
+          "status": "completed",
+          "duration_ms": 1388,
+          "record_count": 4
+        },
+        {
+          "query": "Pro",
+          "status": "completed",
+          "duration_ms": 949,
+          "record_count": 4
+        }
+      ]
+    },
+    "monitoring_browser": {
+      "source": "artifacts/monitoring-refresh/20261215T191335306859Z/results.json",
+      "passed": true,
+      "checks": [
+        "scheduled_run_updates_dashboard_without_reload",
+        "scheduled_run_updates_detail_history_and_report_without_reload",
+        "configuration_draft_survives_refresh_interval"
+      ],
+      "page_errors": [],
+      "scheduled_runs": 2,
+      "last_status": "completed",
+      "reporting": "deterministic_only"
+    },
+    "announcement_fixture": {
+      "source": "artifacts/phase5/20261215T190645771870Z_fixture/results.json",
+      "passed": true,
+      "runs": 1,
+      "mode": "mock_models_real_browser_scheduler_database"
+    }
+  },
+  "checks": {
+    "backend_tests": 80,
+    "frontend_tests": 35,
+    "extension_tests": 15,
+    "frontend_build": "passed",
+    "extension_build": "passed",
+    "frontend_typecheck": "passed",
+    "extension_typecheck": "passed",
+    "final_catalog_targeted_tests": 7,
+    "git_diff_check": "passed",
+    "credential_pattern_scan": "no matches"
+  }
+}

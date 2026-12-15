@@ -165,6 +165,7 @@ export interface WorkflowDefinition {
   updated_at?: string | null;
   source_recording_id?: string | null;
   entry_step?: string | null;
+  metadata?: { recording_event_order?: string[]; assembly_corrections?: string[]; author?: string | null } | null;
   inputs: WorkflowInputVariable[];
   outputs: WorkflowOutputDefinition[];
   permissions: PermissionPolicy;

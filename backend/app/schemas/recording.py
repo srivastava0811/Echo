@@ -83,6 +83,7 @@ class RecordedEventParameters(BaseModel):
     scroll_y: int | None = Field(default=None, ge=0, le=100000)
     scroll_direction: Literal["up", "down", "left", "right"] | None = None
     submit_method: str | None = Field(default=None, max_length=32)
+    trigger_event_id: str | None = Field(default=None, max_length=120)
     button: Literal["left", "middle", "right"] | None = None
     extraction: RecordedExtraction | None = None
 

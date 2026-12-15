@@ -1,5 +1,7 @@
 """Evidence-based checks for a linear workflow; no model calls or speculative sorting."""
 from app.schemas.workflow import CompilerDiagnostic, WorkflowDefinition, WorkflowValidationResult
+from app.schemas.action import ValidationCondition
+from app.schemas.selector import ElementSelector
 
 
 def linear_steps(workflow: WorkflowDefinition):
@@ -29,6 +31,8 @@ def compile_workflow(workflow: WorkflowDefinition, *, correct_order: bool = Fals
             message=message, step_id=step.id if step else None, evidence=evidence or []))
 
     event_order = workflow.metadata.recording_event_order if workflow.metadata else []
+    for note in workflow.metadata.assembly_corrections if workflow.metadata else []:
+        add("assembly_correction", "info", note)
     if not any(s.next_step for s in workflow.steps) and workflow.entry_step != workflow.steps[0].id:
         add("invalid_dependency", "error", "Without explicit next-step links, the entry must be the first action.")
     positions = {eid: i for i, eid in enumerate(event_order)}
@@ -55,7 +59,7 @@ def compile_workflow(workflow: WorkflowDefinition, *, correct_order: bool = Fals
         refs = [positions[e] for e in step.source_event_ids if e in positions]
         if positions and any(e not in positions for e in step.source_event_ids):
             add("recording_evidence", "error", "A source event is absent from the recording.", step, step.source_event_ids)
-        if refs:
+        if refs and step.type.value not in {"validate", "wait", "set_variable"}:
             if min(refs) < last_event:
                 add("incorrect_action_ordering", "error", "This step precedes an earlier demonstrated action. Review the page state before approving.", step, step.source_event_ids)
             last_event = max(last_event, max(refs))
@@ -67,7 +71,15 @@ def compile_workflow(workflow: WorkflowDefinition, *, correct_order: bool = Fals
             add("missing_expected_outcome", "error", "This critical action needs an observable expected result.", step)
         elif not step.expected_outcomes and step.type.value in {"click", "submit"}:
             add("missing_expected_outcome", "warning", "No independent result check is configured for this action.", step)
-        for cond in [*step.preconditions, *step.expected_outcomes]:
+        conditions = [*step.preconditions, *step.expected_outcomes]
+        if step.type.value == "validate" and step.parameters.condition:
+            target = step.target.selectors[0] if step.target and step.target.selectors else None
+            if target is None and step.parameters.collection_selector:
+                target = ElementSelector(type="css", value=step.parameters.collection_selector)
+            conditions.append(ValidationCondition(type=step.parameters.condition,
+                expected=step.parameters.expected or (str(step.parameters.min_count) if step.parameters.min_count is not None else "true"),
+                target_selector=target))
+        for cond in conditions:
             if cond.type.value.startswith("element_") and cond.target_selector is None:
                 add("missing_expected_outcome", "error", "An element check requires a specific target.", step)
             if cond.type.value == "output_present" and cond.expected not in producers and not (
@@ -75,6 +87,8 @@ def compile_workflow(workflow: WorkflowDefinition, *, correct_order: bool = Fals
                 add("invalid_dependency", "error", "This output is checked before it is produced: " + cond.expected, step)
             if cond.type.value == "results_updated":
                 add("weak_expected_outcome", "warning", "Content change alone does not prove the task objective; use a specific result check.", step)
+                if step.type.value == "validate":
+                    add("missing_precondition", "error", "A standalone content-change check has no earlier action baseline. Attach a specific expected result to the interaction it verifies.", step)
         if step.type.value == "extract":
             key = step.parameters.output_key
             if key in producers:

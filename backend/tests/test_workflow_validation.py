@@ -103,7 +103,7 @@ def test_assemble_trusted_workflow_preserves_unverifiable_outcome_for_correction
 
     draft = WorkflowBuilderDraft(
         name="Normalize Outcomes",
-        description="Verify selectorless element outcomes become results_updated.",
+        description="Keep an unsupported element outcome blocked for correction.",
         steps=[
             WorkflowStep(
                 id="step_001",
@@ -136,10 +136,11 @@ def test_assemble_trusted_workflow_preserves_unverifiable_outcome_for_correction
         session,
         allowed_execution_origins=["http://localhost:8080"],
     )
-    assert wf.steps[0].expected_outcomes[0].type == ValidationConditionType.ELEMENT_VISIBLE
+    proposed = next(step for step in wf.steps if step.id == "step_001")
+    assert proposed.expected_outcomes[0].type == ValidationConditionType.ELEMENT_VISIBLE
     from app.services.workflow_compiler import compile_workflow
     _, validation = compile_workflow(wf)
     assert not validation.valid
     assert any(d.category == "missing_expected_outcome" for d in validation.diagnostics)
-    assert wf.steps[0].expected_outcomes[0].expected == "Product detail modal is open"
-    assert wf.steps[0].expected_outcomes[0].target_selector is None
+    assert proposed.expected_outcomes[0].expected == "Product detail modal is open"
+    assert proposed.expected_outcomes[0].target_selector is None

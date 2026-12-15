@@ -43,6 +43,9 @@ function getFriendlyGenerationStatus(
   run: GenerationRunRecord | null
 ): { title: string; detail: string } {
   if (run?.status === "completed") {
+    if (events.some(e => e.node_id === "workflow_compiler" && e.status === "failed")) {
+      return { title: "Draft saved; corrections required", detail: "Workflow validation found blocking issues. Review the draft's diagnostics before approval." };
+    }
     return {
       title: "Automation ready for review",
       detail: "Echo synthesized reusable steps and configurable inputs from your demonstration.",
@@ -125,6 +128,7 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
   const [elapsedMs, setElapsedMs] = useState(0);
   const unsubRef = useRef<(() => void) | null>(null);
   const autoBuildTriggeredRef = useRef(false);
+  const compilerBlocked = generationEvents.some(e => e.node_id === "workflow_compiler" && e.status === "failed");
 
   useEffect(() => {
     return () => {
@@ -167,7 +171,7 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
               setGenerationRun(run);
               setGenerating(false);
               if (run.status === "completed") {
-                notify({ title: "Automation draft ready for review", tone: "success" });
+                notify({ title: "Automation draft saved. Review validation before approving.", tone: "info" });
               } else if (run.status === "failed") {
                 setGenerationError(run.error_message || "Workflow generation failed.");
               }
@@ -311,7 +315,7 @@ export function RecordingDetailView({ recordingId }: { recordingId: string }) {
               generating
                 ? "Building automation..."
                 : generationRun?.status === "completed"
-                  ? "Draft ready for review"
+                  ? compilerBlocked ? "Draft needs corrections" : "Draft ready for review"
                   : `${recording.event_count} actions recorded`
             }
           />

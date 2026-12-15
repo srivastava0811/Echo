@@ -9,13 +9,13 @@ Checkpoint: December 15, 2026 (America/New_York). This supplements the measured 
 - Workflow generation initially failed with `ConnectError` because the servers inherited the agent's network sandbox. Restarting the same session with authorized network access restored actual Gemini requests and generated a saved draft from the original recording. A configured API key alone does not establish connectivity.
 - The repeated automated announcement scenario passed two final live-model runs. This does not establish that every generated catalog draft is valid.
 
-## Known issues to fix before presenting the affected paths
+## Interactive issues and follow-up fixes
 
-| Priority | Issue | Observed behavior | Acceptance |
-|---|---|---|---|
-| P0 | Repeated catalog interactions lose chronology during generation | A recording opened/closed details before sorting and again afterward. The generated draft placed modal actions after sorting while citing the earlier clicks. Compilation correctly blocked approval. | Preserve correct event-to-step mapping and chronology for both sequences; regress this recording shape without weakening the approval gate. A completed generation must not imply a valid draft. |
-| P1 | Monitoring pages show stale data | Dashboard and detail load on entry/manual refresh, without polling or monitor event subscriptions. Backend scheduled execution remains automatic. | Refresh run status, history and finished findings automatically without full-page loading flashes, overlapping requests, stale results or resetting an open editor. |
-| P1 | Broad standalone result validation | A generated `results_updated` action only compares immediate before/after page text; as a separate action it cannot establish that a prior search/sort succeeded. | Attach specific checks to the action they verify, using observed selectors and values. Do not disable a check merely to obtain a passing run. |
+| Priority | Issue | Fix and verification |
+|---|---|---|
+| P0 | Repeated catalog interactions lost chronology during generation | Trusted assembly restores each recorded control action and exact target occurrence, retaining both modal pairs in order. Unknown provenance and conflicting dependencies still block. A deliberately broken model fixture and a live Gemini generation both replayed Laptop and Pro successfully in real Chromium. |
+| P1 | Monitoring pages showed stale data | Visible dashboard/detail pages refresh every five seconds, serialize requests, reject stale responses and retain loaded data on refresh failures. Polling pauses during editing and hidden tabs. A production-browser check observed two real scheduled catalog runs updating history/findings without reloading, with zero page errors. |
+| P1 | Broad standalone result validation | New generation attaches content-change checks to the actual action and uses precise fill/select readbacks. Unusable standalone checks are compiler errors. Both role selector formats emitted by the recorder are now supported by execution and validation. |
 
 These are product issues. Asking the user to avoid ordinary repeated clicks is a temporary reproduction simplification, not a general solution.
 
@@ -33,7 +33,19 @@ Use [DEMO_GUIDE.md](DEMO_GUIDE.md) for full operating instructions. Rehearse wit
 8. Show the verified repair, added record, comparison, report and notification destination. An unchanged repeat must not create another discovery.
 9. Pause monitoring when the demonstration ends.
 
-Catalog search/extraction remains a supported alternative. Rehearse it separately; the repeated-modal draft is currently blocked. Until automatic refresh is implemented, use the monitoring page's circular-arrow button to display finished runs and disclose that UI limitation.
+Catalog search/extraction is also verified with repeated modal interactions and sorting. Reload the rebuilt extension in `chrome://extensions` before recording. New recordings link a submit-button click to its actual form submission so one gesture is executed once. Existing saved/approved definitions are preserved; regenerate a draft from the recording to apply the new assembly, then review and approve it. The original blocked drafts are not silently rewritten.
+
+Monitoring UI updates occur after the next scheduled check and reporting finish, plus up to five seconds for the visible-page refresh. This is scheduled sampling, not an instant stream of website changes. Reading the latest report during polling does not generate a report or consume an AI call.
+
+## Follow-up verification
+
+- Backend: 80 tests; frontend: 35 tests; extension: 15 tests. See `benchmarks/results/followup_20261215.json` for final check status.
+- Live catalog generation: 35.746 seconds; Laptop execution: 1.388 seconds; Pro execution: 0.949 seconds. Four modal actions preserved and four structured records returned for each input, with differing contents. Prices in this recording are displayed text; currency threshold monitoring still requires an explicit typed currency contract.
+- The deliberately broken fixture reproduces the original collapsed/reordered modal plan. It is explicitly labeled as fixture generation, with real recorder/browser/API behavior.
+- The announcement integration also passed after the changes: actual 30-second scheduling, mutation, verified repair, comparison and notification with fixture models.
+- Production monitoring browser check: two successful scheduled catalog runs, dashboard/detail updates without reload, latest persisted findings, editor preservation, zero page errors. Reporting was deterministic for this UI test; the catalog generation test separately used live Gemini.
+
+Reproduce with `scripts/verify_catalog.py` (add `--live` for actual configured models) and `scripts/verify_monitoring_refresh.py <catalog-evidence-database>` after a frontend build. Each uses isolated artifact data, never the user's running database.
 
 ## Outstanding operational rehearsal
 

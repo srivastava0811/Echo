@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnalyticsDashboard } from "@/components/analytics/analytics-dashboard";
 import { AgentExecutionCanvas } from "@/components/canvas/agent-execution-canvas";
 import { ConditionBuilder } from "@/components/monitoring/condition-builder";
 import { MonitorConfigDialog } from "@/components/monitoring/monitor-config-dialog";
 import { MonitoringDashboard } from "@/components/monitoring/monitoring-dashboard";
+import { MonitorDetailView } from "@/components/monitoring/monitor-detail-view";
+import { executionsService } from "@/services/executions-service";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { analyticsService } from "@/services/analytics-service";
 import { monitorsService } from "@/services/monitors-service";
@@ -174,6 +176,46 @@ const SAMPLE_MONITOR: MonitorRecord = {
   created_at: "2026-12-14T10:00:00Z",
   updated_at: "2026-12-14T11:00:00Z",
 };
+
+describe("automatic monitoring updates", () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it("updates dashboard run counts without user refresh", async () => {
+    vi.useFakeTimers();
+    const list = vi.spyOn(monitorsService, "list").mockResolvedValue({ items: [SAMPLE_MONITOR], total: 1 });
+    vi.spyOn(workflowsService, "list").mockResolvedValue({ items: [], total: 0 });
+    vi.spyOn(notificationsService, "list").mockResolvedValue({ items: [], total: 0, unread_count: 0 });
+    render(<MonitoringDashboard />);
+    await act(async () => {});
+    expect(screen.getByTestId("monitoring-dashboard")).toHaveTextContent("Catalog Price Watch");
+    list.mockResolvedValue({ items: [{ ...SAMPLE_MONITOR, name: "Updated price watch", total_runs: 3 }], total: 1 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(screen.getByTestId("monitoring-dashboard")).toHaveTextContent("Updated price watch");
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("updates detail history and fetches the new run's persisted report", async () => {
+    vi.useFakeTimers();
+    const monitor = vi.spyOn(monitorsService, "getById").mockResolvedValue(SAMPLE_MONITOR);
+    const history = vi.spyOn(monitorsService, "history").mockResolvedValue({ items: [], total: 0 });
+    vi.spyOn(workflowsService, "getById").mockResolvedValue(SAMPLE_WORKFLOW);
+    const reports = vi.spyOn(executionsService, "getExistingReport").mockRejectedValue(new Error("not ready"));
+    const generatingGet = vi.spyOn(executionsService, "getReport");
+    const comparisons = vi.spyOn(executionsService, "getComparison").mockRejectedValue(new Error("no baseline"));
+    render(<MonitorDetailView monitorId="mon_01" />);
+    await act(async () => {});
+    expect(screen.getByText("Execution History (0)")).toBeInTheDocument();
+    monitor.mockResolvedValue({ ...SAMPLE_MONITOR, last_execution_id: "new_run", total_runs: 3 });
+    history.mockResolvedValue({ items: [{ execution_id: "new_run", workflow_id: "wf_mon_01", workflow_name: "AI Releases Watch",
+      status: "completed", started_at: "2026-12-15T18:00:00Z", duration_ms: 1200, trigger_type: "scheduled" } as never], total: 1 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(screen.getByText("Execution History (1)")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View report" })).toHaveAttribute("href", "/executions/new_run");
+    expect(reports).toHaveBeenCalledWith("new_run");
+    expect(comparisons).toHaveBeenCalledWith("new_run");
+    expect(generatingGet).not.toHaveBeenCalled();
+  });
+});
 
 describe("Phase 4 Monitoring, Notifications, Analytics & Canvas UI", () => {
   afterEach(() => {

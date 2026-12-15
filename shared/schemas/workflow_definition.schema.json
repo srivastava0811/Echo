@@ -1009,6 +1009,14 @@
       "additionalProperties": false,
       "description": "Optional workflow provenance metadata.",
       "properties": {
+        "assembly_corrections": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "title": "Assembly Corrections",
+          "type": "array"
+        },
         "author": {
           "anyOf": [
             {

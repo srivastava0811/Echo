@@ -127,6 +127,7 @@ class WorkflowMetadata(BaseModel):
     source_recording_id: str | None = Field(default=None, max_length=120)
     author: str | None = Field(default=None, max_length=120)
     recording_event_order: list[str] = Field(default_factory=list, max_length=5000)
+    assembly_corrections: list[str] = Field(default_factory=list, max_length=1000)
 
 
 class WorkflowDefinition(BaseModel):

@@ -16,4 +16,5 @@ Strict rules:
 7. Output strictly valid JSON conforming to InterpretationResult.
 8. Preserve demonstrated chronology and source selector evidence, especially page navigation, search input before submission, modal open before extraction, and modal close afterward. Explain meaningful dependencies in action intent without inventing page states.
 9. Distinguish demonstrated actions from proposed extraction/validation. Only propose structured selectors supported by recorded context. Preserve the original task objective and require observable outcomes for critical actions.
+10. Nonadjacent repeated clicks are distinct state transitions. Preserve both occurrences in sequence_number order with their exact event IDs. Do not mark opening/closing a modal as redundant simply because the user repeats it before and after sorting or navigation.
 """
