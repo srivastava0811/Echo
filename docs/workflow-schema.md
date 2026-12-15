@@ -14,7 +14,7 @@ Echo's workflow format (`backend/app/schemas/workflow.py`, exported to `shared/s
 - `permissions`: `PermissionPolicy` (`allowed_domains`, `allowed_origins`, `allow_external_navigation`, `require_consequential_action_approval`, `allow_data_extraction`, `approved_extraction_selectors`) assigned strictly by backend security policy.
 - `settings`: `ExecutionSettings` (`browser`, `execution_mode`, bounded `timeout_ms` 500–120000, bounded `max_retries` 0–5, `self_healing`).
 - `recovery_policy`: `RecoveryPolicy` controlling bounded recovery parameters.
-- `trigger_preferences`, `reporting`, `monitoring`: Phase 3 autonomous preferences (safe disabled defaults in Phase 2).
+- `trigger_preferences`, `reporting`, `monitoring`: Typed scheduling, reporting and monitoring preferences. Defaults do not authorize recurring execution; an enabled monitor requires separate authorization and schedule validation.
 - `steps`: Ordered list of `WorkflowStep` (`navigate`, `click`, `fill`, `select`, `check`, `uncheck`, `radio`, `submit`, `scroll`, `wait`, `extract`, `set_variable`, `validate`).
 
 ## Cross-Field Integrity Rules
@@ -27,4 +27,6 @@ Echo's workflow format (`backend/app/schemas/workflow.py`, exported to `shared/s
 5. Domain compliance: literal `navigate` URLs must use `http://` or `https://` and match `permissions.allowed_domains` unless `allow_external_navigation` is `true`.
 6. Action-specific required fields (e.g., `navigate` requires `parameters.url`; `fill` requires `target` and `parameters.value`; `extract` requires `collection_selector` or `target`; `validate` requires `parameters.condition`).
 
-See `shared/examples/product_catalog_search.workflow.json` for a validated reference instance.
+Structured extraction also supports required fields, typed values, identity fields, source provenance and observed selector alternatives. The compiler verifies demonstrated evidence and action dependencies before approval; schema validity alone does not establish executable correctness.
+
+See [the product catalog example](../shared/examples/product_catalog_search.workflow.json) for a reference instance and the [Demo Guide](DEMO_GUIDE.md) for the current recording-to-execution path.

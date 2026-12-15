@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "website": "https://huggingface.co/models?sort=created",
+  "models": "live",
+  "workflow_id": "wf_28f981dd6e87",
+  "execution_id": "exec_586e4690dbc3",
+  "generation_ms": 46100,
+  "execution_ms": 3488,
+  "records": 30,
+  "sample": [
+    {
+      "repository_name": "henzo676/kiko_",
+      "repository_url": "https://huggingface.co/henzo676/kiko_"
+    },
+    {
+      "repository_name": "Nekodeus/neko-hindi5-sd15-v1",
+      "repository_url": "https://huggingface.co/Nekodeus/neko-hindi5-sd15-v1"
+    },
+    {
+      "repository_name": "andnetdeboer/out_2_96_ckpt",
+      "repository_url": "https://huggingface.co/andnetdeboer/out_2_96_ckpt"
+    }
+  ]
+}

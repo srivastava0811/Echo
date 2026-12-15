@@ -1,4 +1,4 @@
-# Echo Browser Execution Engine (Phase 2)
+# Echo Browser Execution Engine
 
 Approved workflows execute deterministically using Python Playwright (`chromium`) without invoking AI workflow-generation agents.
 
@@ -19,3 +19,13 @@ Approved workflows execute deterministically using Python Playwright (`chromium`
 7. **Snapshots & Deterministic Summary (`app/reporting/`)**:
    - `maybe_create_snapshot`: Persists comparable `ResultSnapshot` records keyed by `(workflow_id, workflow_version, input_fingerprint)` only after validated completion.
    - `build_execution_summary`: Builds factual non-AI `ExecutionSummaryReport` strictly from observed step outcomes, extracted item counts, errors, and visited URLs.
+
+## Recovery and Structured Outputs
+
+Supported interaction failures can enter `RecoveryManager`: recorded/verified alternatives, lexical/structural candidate scoring, then policy-bounded Recovery Agent proposals. Eligibility, ambiguity and independent outcome checks apply before a repair is persisted. Optional cached MiniLM embeddings are supported but were absent in the verified environment. Human decisions are available through the recovery API; uncertainty is not treated as success.
+
+Extraction enforces required/type/identity/completeness contracts and carries source provenance. Field repair uses observed alternatives or manual correction; general AI-invented extraction selectors are deferred. Incomplete or invalid extraction cannot establish a replacement snapshot.
+
+## Recurring Runs and Reporting
+
+The local Monitoring Manager dispatches authorized scheduled executions through the same engine. Snapshot comparison selects the preceding compatible baseline, including deterministic ordering for equal timestamps. Monitor conditions and notification deduplication are deterministic. Reporting can use a deterministic summary or a policy-controlled grounded Reporter Agent call. The backend/host must remain available; notifications are in-app.

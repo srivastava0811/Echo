@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "website": "https://news.ycombinator.com/newest",
+  "models": "live",
+  "workflow_id": "wf_377cf9dcb1e4",
+  "execution_id": "exec_8ea73cedffbe",
+  "generation_ms": 10430,
+  "execution_ms": 1626,
+  "records": 30,
+  "sample": [
+    {
+      "story_title": "Built to Last Five Days",
+      "article_url": "https://claudio.cica.li/posts/2026/built-to-last-five-days/",
+      "story_url": "https://news.ycombinator.com/item?id=50910107"
+    },
+    {
+      "story_title": "Deputies recover $4.2M in stolen rail cargo, links 4 arrested to Sinaloa Cartel",
+      "article_url": "https://www.freightwaves.com/news/deputies-recover-4-2m-in-stolen-rail-cargo-sheriff-links-four-arrested-to-sinaloa-cartel",
+      "story_url": "https://news.ycombinator.com/item?id=50910100"
+    },
+    {
+      "story_title": "PSIVal: Measuring Personal Superintelligence over Long Horizons",
+      "article_url": "https://research.meta.ai/blog/psival",
+      "story_url": "https://news.ycombinator.com/item?id=50910098"
+    }
+  ],
+  "scheduled_execution_id": "exec_625c7c0ea086",
+  "scheduled_records": 30,
+  "added": 0,
+  "modified": 0,
+  "removed": 0
+}

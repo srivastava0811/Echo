@@ -1,11 +1,11 @@
-# Echo Architecture (Phase 2)
+# Echo Architecture
 
 ## Monorepo Separation of Concerns
 
 Echo separates presentation, browser observation, intelligence, orchestration, and deterministic browser execution into clear subsystems connected by authoritative Pydantic v2 and TypeScript contracts:
 
 1. **Chrome Manifest V3 Extension (`extension/`)**:
-   - Captures user-initiated interactions strictly on authorized local demonstration origins (`http://localhost:8080`, `http://127.0.0.1:8080`).
+   - Captures user-initiated interactions and explicitly selected extraction fields on authorized local demonstration origins, Hugging Face, Hacker News and Yahoo Finance. Manifest host access and runtime origin checks both apply.
    - Persists recording session state in `chrome.storage.local` across MV3 service worker suspension.
    - Performs first-layer privacy sanitization, selector generation, and user review before transmitting data.
 2. **Backend API, Agents, Orchestrator & Playwright Engine (`backend/`)**:
@@ -13,14 +13,19 @@ Echo separates presentation, browser observation, intelligence, orchestration, a
    - Enforces payload size caps (`PayloadSizeLimitMiddleware`), browser request origin verification (`RequestOriginMiddleware`), recording origin allowlists (`origin_guard.py`), second-layer sanitization (`sanitizer.py`), and workflow security policies (`policy_validator.py`).
    - Generates workflow drafts via `EchoOrchestrator` coordinating `InterpreterAgent` and `WorkflowBuilderAgent` over `GeminiLLMProvider` (`google-genai`).
    - Executes approved workflows deterministically via `WorkflowExecutor` using Playwright Chromium (`BrowserManager`, `ActionRegistry`, `VariableResolver`, `ElementResolver`, `ResultValidator`).
-   - Persists recordings, workflows (with SHA-256 approval hash invalidation), generation runs, executions, comparable snapshots, and run events in local SQLite behind repository abstractions.
+   - Uses `RecoveryManager` for bounded interaction recovery and observed alternatives for extraction-field repair. Reporting combines deterministic summaries with policy-controlled `ReporterAgent` calls.
+   - Dispatches authorized recurring runs through APScheduler and the Monitoring Manager; compares validated snapshots and evaluates notification conditions deterministically.
+   - Persists recordings, workflows (with SHA-256 approval hash invalidation), generation runs, executions, comparable snapshots, repairs, reports, monitors, notifications and run events in local SQLite behind repository abstractions.
 3. **Frontend Console (`frontend/`)**:
    - Next.js App Router workspace implementing the **Obsidian Precision** design system (`Overview`, `Recordings`, `Recording Details` with live Generation Canvas, `Workflows`, `Workflow Review & Execution`, `Executions`, `Execution Details`, and `Settings`).
    - Visualizes real agent and Playwright execution events via an n8n-inspired `@xyflow/react` pipeline canvas and node inspector.
+   - Provides reports, analytics, notifications and monitoring views. Visible monitoring pages refresh every five seconds, pause during editing, and expose per-run changes against the preceding compatible snapshot.
 4. **Shared Contracts (`shared/schemas/`, `shared/examples/`, `shared/design-tokens.json`)**:
    - All 11 JSON Schemas exported directly from `backend/app/schemas/` using `scripts/generate_schemas.py`.
 
-## API Endpoints (`/api/v1`)
+## Core API Endpoints (`/api/v1`)
+
+The table covers the original recording/generation/execution surface. The running [OpenAPI documentation](http://127.0.0.1:8000/docs) lists the complete current API.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -50,6 +55,13 @@ Echo separates presentation, browser observation, intelligence, orchestration, a
 | `GET` | `/api/v1/runs/{run_id}/events` | Server-Sent Events (SSE) stream with `after_sequence` replay |
 | `GET` | `/api/v1/runs/{run_id}/events/history` | Ordered JSON list of persisted events for `run_id` |
 
-## Phase 3+ Reserved Contracts
+## Recovery, Reporting and Monitoring
 
-Stubs and typed contracts exist for `RecoveryAgent`, `ReporterAgent`, semantic recovery (`backend/app/providers/embeddings/`), `ChangeDetector` (`backend/app/reporting/change_detector.py`), `ScheduleRecordContract` (`backend/app/scheduling/`), and `NotificationRecordContract` (`backend/app/notifications/`). None execute automatically in Phase 2.
+These subsystems are implemented:
+
+- `/executions/{id}/recovery`, `/recovery/pending` and `/recovery/decision` expose attempts and human decisions. The Recovery Agent assists Tier 3 candidate selection; deterministic services own eligibility, retries and outcome validation.
+- `/executions/{id}/comparison` and `/report` expose compatible snapshot differences and grounded reports. Invalid/incomplete extraction cannot replace a valid baseline.
+- `/monitors` supports configuration, explicit recurring authorization, pause/resume/disable, manual checks and history. APScheduler runs locally; the backend and host must remain available.
+- `/notifications` delivers in-app alerts; `/analytics` summarizes operational history. Neither is an external notification service.
+
+Optional cached MiniLM embeddings are supported but were not installed in the verified environment; Tier 2 used lexical/structural scoring. General AI-assisted extraction-field repair, cloud execution and branching/looping workflows remain deferred. See the [README](../README.md#system-architecture) for the complete component diagram and [benchmark methods](BENCHMARK_RESULTS.md) for evaluation limits.

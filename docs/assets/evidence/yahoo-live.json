@@ -1,0 +1,44 @@
+{
+  "passed": true,
+  "website": "https://finance.yahoo.com/markets/stocks/most-active/",
+  "models": "live",
+  "workflow_id": "wf_cc715d4310c2",
+  "execution_id": "exec_f98230f30c31",
+  "generation_ms": 17151,
+  "execution_ms": 5960,
+  "records": 25,
+  "sample": [
+    {
+      "symbol": "NVDA",
+      "company": "NVIDIA Corporation",
+      "price": 120.4,
+      "change": -3.22,
+      "change_percent": -2.6,
+      "volume": "237.768M",
+      "quote_url": "https://finance.yahoo.com/quote/NVDA/"
+    },
+    {
+      "symbol": "ANT",
+      "company": "Anthropic, PBC",
+      "price": 130.59,
+      "change": 7.38,
+      "change_percent": 6.27,
+      "volume": "151.556M",
+      "quote_url": "https://finance.yahoo.com/quote/ANT/"
+    },
+    {
+      "symbol": "SPCX",
+      "company": "Space Exploration Technologies Corp.",
+      "price": 149.79,
+      "change": 2.84,
+      "change_percent": 1.93,
+      "volume": "87.107M",
+      "quote_url": "https://finance.yahoo.com/quote/SPCX/"
+    }
+  ],
+  "scheduled_execution_id": "exec_1ae26366ea6d",
+  "scheduled_records": 25,
+  "added": 0,
+  "modified": 2,
+  "removed": 0
+}

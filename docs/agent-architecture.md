@@ -1,4 +1,4 @@
-# Echo Agent Architecture (Phase 2)
+# Echo Agent Architecture
 
 Echo separates **intelligence (AI agents)** from **control flow (deterministic orchestrator)** and **browser action execution (Playwright engine)**.
 
@@ -11,7 +11,7 @@ Echo separates **intelligence (AI agents)** from **control flow (deterministic o
    - `MockLLMProvider`: Deterministic test provider strictly scoped to automated tests.
 4. **Untrusted Webpage Boundary**: Recorded DOM text, attributes, URLs, and titles are sanitized before prompt construction and explicitly marked as untrusted data.
 
-## Implemented Phase 2 Agents
+## Generation Agents
 
 ### Interpreter Agent (`app/agents/interpreter/`)
 - **Inputs**: Compact sanitized `RecordingSession` projection (`InterpreterInput`).
@@ -23,7 +23,9 @@ Echo separates **intelligence (AI agents)** from **control flow (deterministic o
 - **Outputs**: `WorkflowBuilderDraft` (steps, typed `inputs`, `outputs`).
 - **Trusted Security Assembly (`assemble_trusted_workflow`)**: `PermissionPolicy` is intentionally excluded from LLM output and constructed strictly by backend policy from `session.authorized_origin` and `settings.allowed_execution_origins`.
 
-## Deferred Agents (Phase 3+)
+## Conditional Runtime Agents
 
-- **Recovery Agent (`app/agents/recovery/`)**: Phase 3 self-healing tiers. In Phase 2, deterministic element failures emit a typed `RecoveryRequest` contract without invoking AI recovery.
-- **Reporter Agent (`app/agents/reporter/`)**: Defined via `ReporterAgentInput`/`ReporterAgentOutput` contracts (`app/schemas/future_contracts.py`); `ReporterAgent.run` raises `NotImplementedError` in Phase 2.
+- **Recovery Agent (`app/agents/recovery/`)**: Implemented using `RecoveryAgentInput`/`RecoveryAgentOutput`. Invoked within policy budgets when deterministic alternatives and Tier 2 candidate matching are insufficient. It can select only a supplied candidate identity or recommend review. The Recovery Manager owns permission checks, retries, outcome validation and verified repair persistence.
+- **Reporter Agent (`app/agents/reporter/`)**: Implemented using `ReporterInput`/`ReporterStructuredOutput`. Receives validated outputs, sources, recovery evidence and compatible historical differences when reporting policy permits an AI call. The reporting service also supports deterministic summaries without invoking the agent.
+
+Generation, AI recovery and AI reports require Gemini credentials and network access. Ordinary browser actions, compilation, comparison, scheduling and notification evaluation are deterministic services, not agents. Optional local embedding support is distinct from these four agents and was not installed in the verified environment. Extraction-field repair currently uses observed alternatives or user correction rather than general AI-generated selectors.

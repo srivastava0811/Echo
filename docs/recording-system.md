@@ -1,4 +1,4 @@
-# Echo Recording System (Phase 1)
+# Echo Recording System
 
 ## Recording State Machine
 
@@ -21,6 +21,9 @@ The extension maintains consistent state across the background service worker, `
 6. `navigate`: Tab navigation (`chrome.tabs.onUpdated`) and SPA history/hash changes within authorized origins.
 7. `submit`: Form submission (`submit_method`).
 8. `scroll`: Debounced meaningful scrolling (`>= 150px` delta after `350ms` settle).
+9. `extract`: Explicit **Extract Data** selection of a collection and confirmed fields. Captures observed selectors, field metadata and source context for trusted workflow assembly. Supported public-listing adapters cover Hugging Face models, Hacker News stories and Yahoo Finance stocks.
+
+The authorized target list includes local port-8080 demo origins and the three public HTTPS origins; Chrome host permissions and runtime authorization are both required. Recording is separate from replay: approved workflows run in isolated Chromium without copying the user's signed-in Chrome session.
 
 ## Element Metadata & Selector Priority
 
@@ -40,10 +43,12 @@ Incoming RecordingCreateRequest
   -> PayloadSizeLimitMiddleware (413 if > 512 KB)
   -> Pydantic Schema Validation (422 on malformed/unsupported event types)
   -> User Confirmation Check (422 if user_confirmed_submission != true)
-  -> Origin Allowlist Guard (403 if outside allowed_demo_origins)
+  -> Origin Allowlist Guard (403 if outside authorized_recording_origins)
   -> Second-Layer Privacy Sanitizer (drops sensitive/unrecognized inputs, redacts secrets/query params)
   -> Event Normalizer (UTC timestamps, selector deduplication & priority sort)
   -> Event Filter (overlay exclusion, input consolidation, duplicate click & small scroll removal)
   -> Sequence Renumbering (1..N)
   -> SQLiteRecordingRepository
 ```
+
+`authorized_recording_origins` combines configured demo and execution origins. Demo origins remain separately identified for scheduling policy. Sensitive input exclusion and backend sanitization also apply to explicitly recorded evidence; selected webpage content is untrusted data, not an instruction to an agent. See [privacy and security](privacy-and-security.md).
