@@ -42,6 +42,7 @@ import {
   RECOVERY_BRANCH_NODES,
   SIMPLIFIED_EXECUTION_STAGES,
   SIMPLIFIED_GENERATION_STAGES,
+  SIMPLIFIED_MONITORING_STAGES,
   SIMPLIFIED_RECOVERY_BRANCH_STAGES,
   type ExecutionEvent,
   type PipelineNodeDefinition,
@@ -228,7 +229,7 @@ export function AgentExecutionCanvas({
   defaultViewMode = "simplified",
 }: {
   title: string;
-  pipelineMode?: "generation" | "execution";
+  pipelineMode?: "generation" | "execution" | "monitoring";
   nodeSpecs: PipelineNodeDefinition[];
   events: ExecutionEvent[];
   defaultViewMode?: "simplified" | "detailed";
@@ -237,12 +238,14 @@ export function AgentExecutionCanvas({
   const inferredMode = useMemo(() => {
     if (pipelineMode) return pipelineMode;
     if (nodeSpecs.some((s) => s.id === "interpreter_agent")) return "generation";
+    if (nodeSpecs.some((s) => s.id === "monitor_trigger")) return "monitoring";
     if (nodeSpecs.some((s) => s.id === "step_runner")) return "execution";
     return null;
   }, [nodeSpecs, pipelineMode]);
 
   const simplifiedSpecs = useMemo(() => {
     if (inferredMode === "generation") return SIMPLIFIED_GENERATION_STAGES;
+    if (inferredMode === "monitoring") return SIMPLIFIED_MONITORING_STAGES;
     if (inferredMode === "execution") return SIMPLIFIED_EXECUTION_STAGES;
     return null;
   }, [inferredMode]);
@@ -323,7 +326,7 @@ export function AgentExecutionCanvas({
 
   const recoveryBranchItems = useMemo(() => {
     const hasRecovery =
-      inferredMode === "execution" &&
+      (inferredMode === "execution" || inferredMode === "monitoring") &&
       events.some(
         (e) =>
           e.event_type.startsWith("recovery.") ||

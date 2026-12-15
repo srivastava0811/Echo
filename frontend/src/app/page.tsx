@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
+  Clock,
   ExternalLink,
   FileVideo2,
   GitBranch,
@@ -31,8 +32,10 @@ import { useHealth } from "@/hooks/use-health";
 import { useRecordings } from "@/hooks/use-recordings";
 import { FRONTEND_CONFIG } from "@/lib/config";
 import { executionsService } from "@/services/executions-service";
+import { monitorsService } from "@/services/monitors-service";
 import { workflowsService } from "@/services/workflows-service";
 import type { ExecutionSummaryItem } from "@/types/execution";
+import type { MonitorRecord } from "@/types/phase4";
 import type { WorkflowSummary } from "@/types/workflow";
 import { formatDurationMs, formatTimestamp } from "@/utils/format";
 
@@ -49,6 +52,7 @@ export default function OverviewPage() {
   const [workflowsLoading, setWorkflowsLoading] = useState(true);
   const [executions, setExecutions] = useState<ExecutionSummaryItem[]>([]);
   const [executionsLoading, setExecutionsLoading] = useState(true);
+  const [monitors, setMonitors] = useState<MonitorRecord[]>([]);
 
   useEffect(() => {
     void workflowsService
@@ -62,6 +66,11 @@ export default function OverviewPage() {
       .then((res) => setExecutions(res.items))
       .catch(() => setExecutions([]))
       .finally(() => setExecutionsLoading(false));
+
+    void monitorsService
+      .list()
+      .then((res) => setMonitors(res.items))
+      .catch(() => setMonitors([]));
   }, []);
 
   const recentRecordings = recordings.slice(0, 5);
@@ -103,6 +112,33 @@ export default function OverviewPage() {
         health={health}
         healthLoading={healthLoading}
       />
+
+      {monitors.length > 0 ? (
+        <section
+          aria-label="Autonomous monitoring status"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-panel border border-border bg-surface px-5 py-3.5 text-[13px]"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <Clock className="h-4 w-4 text-accent-text" aria-hidden="true" />
+            <span className="font-semibold text-ink-primary">
+              {monitors.filter((m) => m.enabled && m.lifecycle_status === "active").length} Active Monitor(s)
+            </span>
+            <span className="text-ink-secondary">
+              {monitors.reduce((sum, m) => sum + m.total_discoveries, 0)} discovery alert(s)
+              {monitors.some(
+                (m) =>
+                  m.lifecycle_status === "requires_attention" ||
+                  m.lifecycle_status === "requires_review"
+              )
+                ? " · Attention required"
+                : ""}
+            </span>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/monitoring">Open Monitoring</Link>
+          </Button>
+        </section>
+      ) : null}
 
       {!workflowsLoading && workflows.length === 0 ? (
         <section

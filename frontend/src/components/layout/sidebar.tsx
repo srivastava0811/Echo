@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  BarChart3,
+  Clock,
   FileVideo2,
   GitBranch,
   LayoutDashboard,
@@ -30,7 +32,9 @@ const WORKSPACE_ITEMS: NavItem[] = [
   { label: "Overview", href: "/", icon: LayoutDashboard },
   { label: "Recordings", href: "/recordings", icon: FileVideo2 },
   { label: "Workflows", href: "/workflows", icon: GitBranch },
+  { label: "Monitoring", href: "/monitoring", icon: Clock },
   { label: "Executions", href: "/executions", icon: Activity },
+  { label: "Analytics", href: "/analytics", icon: BarChart3 },
 ];
 
 const SYSTEM_ITEMS: NavItem[] = [

@@ -96,6 +96,10 @@ export const runEventsClient = {
       "report.started",
       "report.completed",
       "report.failed",
+      "monitor.dispatched",
+      "monitor.validated",
+      "condition.evaluated",
+      "notification.generated",
     ];
 
     for (const evtName of eventNames) {

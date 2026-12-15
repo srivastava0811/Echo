@@ -9,6 +9,7 @@ import {
   ArrowRight,
   CheckCircle2,
   CheckSquare,
+  Clock,
   Copy,
   Database,
   Eye,
@@ -29,6 +30,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AgentExecutionCanvas } from "@/components/canvas/agent-execution-canvas";
+import { MonitorConfigDialog } from "@/components/monitoring/monitor-config-dialog";
 import { RecoveryProgress } from "@/components/recovery/recovery-progress";
 import { RecoveryReviewDialog } from "@/components/recovery/recovery-review-dialog";
 import { JsonPreview } from "@/components/recordings/json-preview";
@@ -133,6 +135,7 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
   const [pendingRecovery, setPendingRecovery] = useState<PendingRecoveryApproval | null>(null);
   const [submittingDecision, setSubmittingDecision] = useState(false);
   const [dismissedCompleteExecId, setDismissedCompleteExecId] = useState<string | null>(null);
+  const [monitorDialogOpen, setMonitorDialogOpen] = useState(false);
   const unsubRef = useRef<(() => void) | null>(null);
 
   const loadWorkflow = useCallback(async () => {
@@ -637,6 +640,18 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
               <Button size="default" onClick={() => setActiveTab("run")}>
                 <Play className="h-4 w-4" aria-hidden="true" />
                 <span>Go to Run</span>
+              </Button>
+            ) : null}
+
+            {isApproved ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMonitorDialogOpen(true)}
+                data-testid="enable-monitoring-btn"
+              >
+                <Clock className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                <span>Enable Monitoring</span>
               </Button>
             ) : null}
 
@@ -1364,6 +1379,14 @@ export function WorkflowDetailView({ workflowId }: { workflowId: string }) {
           <JsonPreview data={workflow} filename={`${workflow.id}.json`} />
         </TabsContent>
       </Tabs>
+
+      <MonitorConfigDialog
+        open={monitorDialogOpen}
+        workflow={workflow}
+        defaultInputs={runInputs}
+        onClose={() => setMonitorDialogOpen(false)}
+        onSaved={(mon) => router.push(`/monitoring/${encodeURIComponent(mon.id)}`)}
+      />
 
       {showCompleteModal && activeExec ? (
         <div

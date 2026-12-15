@@ -2,17 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
   RotateCcw,
   Square,
   XCircle,
 } from "lucide-react";
 import { AgentExecutionCanvas } from "@/components/canvas/agent-execution-canvas";
+import { MonitorConfigDialog } from "@/components/monitoring/monitor-config-dialog";
 import { RecoveryProgress } from "@/components/recovery/recovery-progress";
 import { RecoveryReviewDialog } from "@/components/recovery/recovery-review-dialog";
 import { RecoverySummaryPanel } from "@/components/recovery/recovery-summary";
@@ -29,7 +32,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { executionsService } from "@/services/executions-service";
 import { runEventsClient } from "@/services/run-events-client";
-import { EXECUTION_PIPELINE_NODES, type ExecutionEvent } from "@/types/events";
+import { workflowsService } from "@/services/workflows-service";
+import {
+  EXECUTION_PIPELINE_NODES,
+  MONITORING_PIPELINE_NODES,
+  type ExecutionEvent,
+} from "@/types/events";
 import type { ExecutionRecord } from "@/types/execution";
 import type {
   ExecutionReport,
@@ -37,11 +45,24 @@ import type {
   RecoveryAttemptRecord,
   SnapshotComparisonResult,
 } from "@/types/phase3";
+import type { WorkflowRecord } from "@/types/workflow";
 import { formatDurationMs, formatTimestamp } from "@/utils/format";
 
+function formatSecondsLabel(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "0.0 seconds";
+  if (ms < 1000) return `${ms} ms`;
+  return `${(ms / 1000).toFixed(1)} seconds`;
+}
+
+const UNDERLINE_TAB_CLASS =
+  "rounded-none border-b-2 border-transparent bg-transparent px-0 pb-2.5 pt-1 text-[14px] font-medium text-ink-secondary shadow-none hover:text-ink-primary data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:text-accent-text data-[state=active]:shadow-none";
+
 export function ExecutionDetailView({ executionId }: { executionId: string }) {
+  const router = useRouter();
   const { notify } = useToast();
   const [execution, setExecution] = useState<ExecutionRecord | null>(null);
+  const [monitorWorkflow, setMonitorWorkflow] = useState<WorkflowRecord | null>(null);
+  const [monitorDialogOpen, setMonitorDialogOpen] = useState(false);
   const [events, setEvents] = useState<ExecutionEvent[]>([]);
   const [recoveryAttempts, setRecoveryAttempts] = useState<RecoveryAttemptRecord[]>([]);
   const [pendingRecovery, setPendingRecovery] = useState<PendingRecoveryApproval | null>(null);
@@ -196,6 +217,20 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
     }
   }
 
+  async function handleOpenEnableMonitoring() {
+    if (!execution) return;
+    try {
+      const wf = monitorWorkflow ?? (await workflowsService.getById(execution.workflow_id));
+      setMonitorWorkflow(wf);
+      setMonitorDialogOpen(true);
+    } catch (err) {
+      notify({
+        title: err instanceof Error ? err.message : "Could not load workflow for monitoring",
+        tone: "error",
+      });
+    }
+  }
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -218,8 +253,18 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
   const isRunning = execution.status === "running" || execution.status === "queued";
   const isSucceeded = execution.status === "completed" || execution.status === "succeeded";
 
+  const sourcesCount = Math.max(
+    execution.sources_checked.length,
+    report?.source_references.length ?? 0
+  );
+  const findingsCount = report ? report.key_findings.length : execution.extracted_outputs.length;
+  const changesCount = comparison?.compatible
+    ? comparison.added.length + comparison.modified.length + comparison.removed.length
+    : 0;
+  const succeededRecoveries = recoveryAttempts.filter((a) => a.status === "succeeded").length;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
         <Link
           href="/executions"
@@ -247,48 +292,18 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
         }
       />
 
-      <header className="space-y-4 border-b border-border pb-5">
+      <header className="space-y-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink-primary">
-                {execution.workflow_name}
-              </h1>
-              <Badge
-                variant={
-                  isSucceeded
-                    ? "success"
-                    : execution.status === "failed"
-                      ? "destructive"
-                      : "warning"
-                }
-              >
-                {execution.status}
-              </Badge>
-            </div>
-            <p className="mt-1 text-[13px] text-ink-secondary">
-              {execution.execution_mode === "headed" ? "Watch browser" : "Run in background"} ·{" "}
-              <span className="tabular-nums">
-                {execution.completed_step_count}/{execution.total_steps} steps
-              </span>{" "}
-              · <span className="tabular-nums">{formatDurationMs(execution.duration_ms)}</span> ·{" "}
-              {formatTimestamp(execution.completed_at || execution.started_at)}
-              <button
-                type="button"
-                onClick={() => setDetailsOpen((prev) => !prev)}
-                className="ml-3 inline-flex items-center gap-1 rounded-button px-1.5 py-0.5 text-[12px] text-ink-muted hover:bg-hover hover:text-ink-primary"
-              >
-                {detailsOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>Technical metadata</span>
-              </button>
+          <div className="space-y-1">
+            <p className="text-[13.5px] font-medium text-ink-secondary">
+              {execution.workflow_name}
             </p>
+            <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.025em] text-ink-primary sm:text-[32px]">
+              Your execution report
+            </h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {isRunning ? (
               <Button variant="outline" size="sm" onClick={() => void handleCancel()}>
                 <Square className="h-3.5 w-3.5" aria-hidden="true" />
@@ -307,6 +322,56 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
                 Review Automation
               </Link>
             </Button>
+            {isSucceeded ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleOpenEnableMonitoring()}
+                data-testid="exec-enable-monitoring-btn"
+              >
+                <Clock className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                <span>Enable Monitoring</span>
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[13.5px]">
+          <div className="flex items-center gap-2 font-medium">
+            {isSucceeded ? (
+              <>
+                <CheckCircle2 className="h-4 w-4 text-status-success" aria-hidden="true" />
+                <span className="text-status-success">Execution completed</span>
+              </>
+            ) : execution.status === "failed" ? (
+              <>
+                <XCircle className="h-4 w-4 text-status-error" aria-hidden="true" />
+                <span className="text-status-error">Execution failed</span>
+              </>
+            ) : (
+              <>
+                <AlertTriangle className="h-4 w-4 text-status-warning" aria-hidden="true" />
+                <span className="text-status-warning">
+                  {isRunning ? "Execution running" : "Needs review"}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 text-ink-secondary">
+            <span className="tabular-nums">{formatSecondsLabel(execution.duration_ms)}</span>
+            <button
+              type="button"
+              onClick={() => setDetailsOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1 rounded-button px-1.5 py-0.5 text-[12px] text-ink-muted hover:bg-hover hover:text-ink-primary"
+            >
+              {detailsOpen ? (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>Details</span>
+            </button>
           </div>
         </div>
 
@@ -327,9 +392,9 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
               <span className="font-mono text-ink-primary">{execution.validation_status}</span>
             </div>
             <div className="px-4 py-2.5">
-              <span className="block text-[11px] text-ink-muted">Duration</span>
+              <span className="block text-[11px] text-ink-muted">Completed</span>
               <span className="font-mono tabular-nums text-ink-primary">
-                {formatDurationMs(execution.duration_ms)}
+                {formatTimestamp(execution.completed_at || execution.started_at)}
               </span>
             </div>
             <div className="px-4 py-2.5">
@@ -340,6 +405,58 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
             </div>
           </div>
         ) : null}
+
+        <section
+          aria-label="At-a-glance run highlights"
+          data-testid="execution-highlights-strip"
+          className="grid grid-cols-3 gap-6 pt-2"
+        >
+          <div>
+            <span className="block text-[32px] font-semibold leading-none tabular-nums tracking-[-0.02em] text-ink-primary">
+              {sourcesCount}
+            </span>
+            <span className="mt-2 block text-[13px] text-ink-secondary">
+              {sourcesCount === 1 ? "Source checked" : "Sources checked"}
+            </span>
+          </div>
+
+          <div>
+            <span className="block text-[32px] font-semibold leading-none tabular-nums tracking-[-0.02em] text-ink-primary">
+              {findingsCount}
+            </span>
+            <span className="mt-2 block text-[13px] text-ink-secondary">
+              {changesCount > 0
+                ? findingsCount === 1
+                  ? "New finding"
+                  : "New findings"
+                : findingsCount === 1
+                  ? "Key finding"
+                  : "Key findings"}
+            </span>
+          </div>
+
+          <div>
+            {recoveryAttempts.length > 0 ? (
+              <>
+                <span className="block text-[32px] font-semibold leading-none tabular-nums tracking-[-0.02em] text-ink-primary">
+                  {succeededRecoveries}
+                </span>
+                <span className="mt-2 block text-[13px] text-ink-secondary">
+                  {succeededRecoveries === 1 ? "Recovered action" : "Recovered actions"}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="block text-[32px] font-semibold leading-none tabular-nums tracking-[-0.02em] text-ink-primary">
+                  {execution.completed_step_count}/{execution.total_steps}
+                </span>
+                <span className="mt-2 block text-[13px] text-ink-secondary">
+                  Steps completed
+                </span>
+              </>
+            )}
+          </div>
+        </section>
       </header>
 
       <RecoveryProgress events={events} />
@@ -350,180 +467,173 @@ export function ExecutionDetailView({ executionId }: { executionId: string }) {
         onDecision={(d) => void handleRecoveryDecision(d)}
       />
 
-      <Tabs defaultValue="results">
-        <TabsList>
-          <TabsTrigger value="results">Results &amp; Report</TabsTrigger>
-          <TabsTrigger value="canvas">Agent Activity</TabsTrigger>
-          <TabsTrigger value="steps">
-            Step Results ({execution.step_results.length})
+      <Tabs defaultValue="report">
+        <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-0 border-b border-border bg-transparent p-0">
+          <TabsTrigger value="report" className={UNDERLINE_TAB_CLASS}>
+            Report
           </TabsTrigger>
-          <TabsTrigger value="json">Technical &amp; JSON</TabsTrigger>
+          <TabsTrigger value="changes" className={UNDERLINE_TAB_CLASS}>
+            Changes{changesCount > 0 ? ` (${changesCount})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="recovery" className={UNDERLINE_TAB_CLASS}>
+            Recovery{recoveryAttempts.length > 0 ? ` (${recoveryAttempts.length})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="trace" className={UNDERLINE_TAB_CLASS}>
+            Trace
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="results" className="space-y-6">
-          <section
-            aria-label="At-a-glance run highlights"
-            data-testid="execution-highlights-strip"
-            className="grid divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4"
-          >
-            <div className="px-5 py-4">
-              <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                Outcome
-              </span>
-              <div className="mt-1.5 flex items-center gap-2 text-[18px] font-semibold text-ink-primary">
-                {isSucceeded ? (
-                  <CheckCircle2 className="h-5 w-5 text-status-success" aria-hidden="true" />
-                ) : execution.status === "failed" ? (
-                  <XCircle className="h-5 w-5 text-status-error" aria-hidden="true" />
-                ) : (
-                  <AlertTriangle className="h-5 w-5 text-status-warning" aria-hidden="true" />
-                )}
-                <span>
-                  {isSucceeded
-                    ? "Completed"
-                    : execution.status === "failed"
-                      ? "Failed"
-                      : "Needs Review"}
-                </span>
-              </div>
-            </div>
-
-            <div className="px-5 py-4">
-              <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                Steps Completed
-              </span>
-              <span className="mt-1.5 block text-[20px] font-semibold tabular-nums text-ink-primary">
-                {execution.completed_step_count} / {execution.total_steps}
-              </span>
-            </div>
-
-            <div className="px-5 py-4">
-              <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                Run Duration
-              </span>
-              <span className="mt-1.5 block text-[20px] font-semibold tabular-nums text-ink-primary">
-                {formatDurationMs(execution.duration_ms)}
-              </span>
-            </div>
-
-            <div className="px-5 py-4">
-              {Object.keys(execution.sanitized_inputs).length > 0 ? (
-                <>
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                    Inputs Used
-                  </span>
-                  <span className="mt-1.5 block truncate text-[16px] font-semibold text-ink-primary">
-                    {Object.entries(execution.sanitized_inputs)
-                      .map(([k, v]) => `${k.replaceAll("_", " ")}: ${String(v)}`)
-                      .join(" · ")}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                    Collected Items
-                  </span>
-                  <span className="mt-1.5 block text-[20px] font-semibold tabular-nums text-ink-primary">
-                    {execution.extracted_outputs.length}
-                  </span>
-                </>
-              )}
-            </div>
-          </section>
-
+        <TabsContent value="report" className="space-y-6 pt-3">
           {report || reportLoading || reportError ? (
             <ReportView
               report={report}
               loading={reportLoading}
               generating={reportGenerating}
               error={reportError}
+              hideTitle
               onGenerateAiReport={(regen) => void handleGenerateAiReport(regen)}
             />
           ) : execution.summary ? (
             <section
               aria-label="Deterministic execution summary"
-              className="rounded-panel border border-border bg-surface p-5 text-[14px]"
+              className="space-y-2 text-[15px]"
             >
-              <p className="font-semibold text-ink-primary">Execution Summary</p>
-              <p className="mt-1 text-ink-secondary">{execution.summary.summary_text}</p>
+              <p className="font-semibold text-ink-primary">Reporter summary</p>
+              <p className="leading-7 text-ink-secondary">{execution.summary.summary_text}</p>
             </section>
           ) : null}
 
-          <section aria-label="Collected information" className="space-y-3">
-            <h2 className="text-[18px] font-semibold text-ink-primary">
-              Collected Information ({execution.extracted_outputs.length})
-            </h2>
-            {execution.extracted_outputs.length === 0 ? (
-              <div className="rounded-panel border border-dashed border-border bg-surface p-5 text-[13px] text-ink-secondary">
-                No structured outputs were extracted during this execution.
-              </div>
-            ) : (
-              execution.extracted_outputs.map((out) => (
+          {execution.extracted_outputs.length > 0 ? (
+            <section aria-label="Collected information" className="space-y-3 border-t border-border pt-6">
+              <h2 className="text-[15.5px] font-semibold text-ink-primary">
+                Collected information ({execution.extracted_outputs.length})
+              </h2>
+              {execution.extracted_outputs.map((out) => (
                 <ResultRenderer key={out.output_id} output={out} />
-              ))
-            )}
-          </section>
-
-          <ComparisonResultPanel comparison={comparison} />
-
-          <RecoverySummaryPanel
-            attempts={recoveryAttempts}
-            summaryText={report?.recovery_summary}
-          />
+              ))}
+            </section>
+          ) : null}
         </TabsContent>
 
-        <TabsContent value="canvas">
+        <TabsContent value="changes" className="space-y-5 pt-3">
+          {comparison ? (
+            <ComparisonResultPanel comparison={comparison} />
+          ) : (
+            <div className="rounded-panel border border-border bg-surface p-5 text-[14px] text-ink-secondary">
+              No historical comparison snapshot is available for this execution.
+            </div>
+          )}
+
+          {report && report.detected_changes.length > 0 ? (
+            <section className="space-y-2 rounded-panel border border-border bg-surface p-5">
+              <h3 className="text-[15px] font-semibold text-ink-primary">
+                Reported change highlights
+              </h3>
+              <ul className="list-disc space-y-1 pl-5 text-[14px] text-ink-secondary">
+                {report.detected_changes.map((c, idx) => (
+                  <li key={idx}>{c}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </TabsContent>
+
+        <TabsContent value="recovery" className="space-y-5 pt-3">
+          {recoveryAttempts.length > 0 || report?.recovery_summary ? (
+            <RecoverySummaryPanel
+              attempts={recoveryAttempts}
+              summaryText={report?.recovery_summary}
+            />
+          ) : (
+            <div className="rounded-panel border border-border bg-surface p-5 text-[14px] text-ink-secondary">
+              No recovery was needed — every step completed cleanly on the first attempt.
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="trace" className="space-y-6 pt-3">
           <AgentExecutionCanvas
-            title="Playwright Execution & Reporting Pipeline"
-            pipelineMode="execution"
-            nodeSpecs={EXECUTION_PIPELINE_NODES}
+            title={
+              execution.trigger_type !== "manual" ||
+              execution.trigger_id?.startsWith("mon_")
+                ? "Autonomous Monitoring & Reporting Pipeline"
+                : "Playwright Execution & Reporting Pipeline"
+            }
+            pipelineMode={
+              execution.trigger_type !== "manual" ||
+              execution.trigger_id?.startsWith("mon_")
+                ? "monitoring"
+                : "execution"
+            }
+            nodeSpecs={
+              execution.trigger_type !== "manual" ||
+              execution.trigger_id?.startsWith("mon_")
+                ? MONITORING_PIPELINE_NODES
+                : EXECUTION_PIPELINE_NODES
+            }
             events={events}
             defaultViewMode="simplified"
           />
-        </TabsContent>
 
-        <TabsContent value="steps">
-          <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
-            {execution.step_results.map((sr) => (
-              <div key={sr.step_id} className="space-y-1 px-4 py-3 text-[13px]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {sr.status === "succeeded" ? (
-                      <CheckCircle2 className="h-4 w-4 text-status-success" aria-hidden="true" />
-                    ) : (
-                      <XCircle className="h-4 w-4 text-status-error" aria-hidden="true" />
-                    )}
-                    <span className="font-medium text-ink-primary">
-                      {sr.step_name || sr.step_id}
+          <section aria-label="Step results" className="space-y-2.5">
+            <h3 className="text-[15px] font-semibold text-ink-primary">
+              Step results ({execution.step_results.length})
+            </h3>
+            <div className="divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
+              {execution.step_results.map((sr) => (
+                <div key={sr.step_id} className="space-y-1 px-4 py-3 text-[13px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {sr.status === "succeeded" ? (
+                        <CheckCircle2 className="h-4 w-4 text-status-success" aria-hidden="true" />
+                      ) : (
+                        <XCircle className="h-4 w-4 text-status-error" aria-hidden="true" />
+                      )}
+                      <span className="font-medium text-ink-primary">
+                        {sr.step_name || sr.step_id}
+                      </span>
+                      {sr.action_type ? (
+                        <Badge variant="secondary">{sr.action_type}</Badge>
+                      ) : null}
+                      {sr.recovery_tier_used ? (
+                        <Badge variant="info">Recovered (Tier {sr.recovery_tier_used})</Badge>
+                      ) : null}
+                    </div>
+                    <span className="font-mono text-[12px] tabular-nums text-ink-muted">
+                      {formatDurationMs(sr.duration_ms)} · attempts: {sr.attempts}
                     </span>
-                    {sr.action_type ? (
-                      <Badge variant="secondary">{sr.action_type}</Badge>
-                    ) : null}
-                    {sr.recovery_tier_used ? (
-                      <Badge variant="info">Recovered (Tier {sr.recovery_tier_used})</Badge>
-                    ) : null}
                   </div>
-                  <span className="font-mono text-[12px] tabular-nums text-ink-muted">
-                    {formatDurationMs(sr.duration_ms)} · attempts: {sr.attempts}
-                  </span>
+                  {sr.selector_used ? (
+                    <p className="font-mono text-[11px] text-ink-muted">
+                      selector: {sr.selector_used}
+                    </p>
+                  ) : null}
+                  {sr.error_message ? (
+                    <p className="text-[12px] text-status-error">{sr.error_message}</p>
+                  ) : null}
                 </div>
-                {sr.selector_used ? (
-                  <p className="font-mono text-[11px] text-ink-muted">
-                    selector: {sr.selector_used}
-                  </p>
-                ) : null}
-                {sr.error_message ? (
-                  <p className="text-[12px] text-status-error">{sr.error_message}</p>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        </TabsContent>
+              ))}
+            </div>
+          </section>
 
-        <TabsContent value="json">
-          <JsonPreview data={execution} filename={`${execution.execution_id}.json`} />
+          <details className="rounded-panel border border-border bg-surface p-4">
+            <summary className="cursor-pointer text-[13.5px] font-medium text-ink-secondary hover:text-ink-primary">
+              Technical JSON
+            </summary>
+            <div className="mt-3">
+              <JsonPreview data={execution} filename={`${execution.execution_id}.json`} />
+            </div>
+          </details>
         </TabsContent>
       </Tabs>
+
+      <MonitorConfigDialog
+        open={monitorDialogOpen}
+        workflow={monitorWorkflow}
+        defaultInputs={execution.sanitized_inputs}
+        onClose={() => setMonitorDialogOpen(false)}
+        onSaved={(mon) => router.push(`/monitoring/${encodeURIComponent(mon.id)}`)}
+      />
     </div>
   );
 }

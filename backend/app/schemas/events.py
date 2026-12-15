@@ -58,6 +58,11 @@ class RunEventType(str, Enum):
     REPORT_COMPLETED = "report.completed"
     REPORT_FAILED = "report.failed"
 
+    MONITOR_DISPATCHED = "monitor.dispatched"
+    MONITOR_VALIDATED = "monitor.validated"
+    CONDITION_EVALUATED = "condition.evaluated"
+    NOTIFICATION_GENERATED = "notification.generated"
+
 
 class ExecutionEvent(BaseModel):
     """Single immutable event persisted and streamed for a generation or execution run."""

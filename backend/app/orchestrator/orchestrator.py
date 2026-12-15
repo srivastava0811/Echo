@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 import time
 from typing import Any
@@ -58,7 +59,8 @@ from app.schemas.execution import (
     TriggerType,
 )
 from app.schemas.recovery import PendingRecoveryApproval, RecoveryDecisionRequest
-from app.schemas.report import ExecutionReport, ReportMode
+from app.schemas.monitor import ReportingPolicyMode
+from app.schemas.report import ExecutionReport, ReportMode, SnapshotComparisonResult
 from app.schemas.workflow import WorkflowRecord, WorkflowStatus
 from app.security.policy_validator import validate_workflow_security_policy
 from app.services.reporting_service import ReportingService
@@ -575,6 +577,16 @@ class EchoOrchestrator:
         self,
         workflow_id: str,
         request: ExecutionRequest,
+        *,
+        trigger_type: TriggerType = TriggerType.MANUAL,
+        trigger_id: str = "manual_user",
+        reporting_policy: ReportingPolicyMode | None = None,
+        post_execution_hook: Callable[
+            [ExecutionRecord, SnapshotComparisonResult | None, ExecutionReport | None],
+            Awaitable[None],
+        ]
+        | None = None,
+        on_cleanup_hook: Callable[[ExecutionRecord], Awaitable[None]] | None = None,
     ) -> ExecutionRecord:
         """Validate workflow approval + inputs and execute deterministically via Playwright."""
         wf_record = self.workflow_repo.get_by_id(workflow_id)
@@ -635,8 +647,8 @@ class EchoOrchestrator:
             workflow_id=wf_record.id,
             workflow_name=wf_record.name,
             workflow_version=wf_record.version,
-            trigger_type=TriggerType.MANUAL,
-            trigger_id="manual_user",
+            trigger_type=trigger_type,
+            trigger_id=trigger_id,
             sanitized_inputs=sanitized_inputs,
             execution_mode=execution_mode,
             status=ExecutionStatus.QUEUED,
@@ -651,6 +663,9 @@ class EchoOrchestrator:
                 exec_record,
                 wf_record,
                 self_healing_override=request.self_healing,
+                reporting_policy=reporting_policy,
+                post_execution_hook=post_execution_hook,
+                on_cleanup_hook=on_cleanup_hook,
             )
         )
         self.run_control.register_task(execution_id, task)
@@ -735,16 +750,53 @@ class EchoOrchestrator:
         wf_record: WorkflowRecord,
         *,
         self_healing_override: bool | None = None,
+        reporting_policy: ReportingPolicyMode | None = None,
+        post_execution_hook: Callable[
+            [ExecutionRecord, SnapshotComparisonResult | None, ExecutionReport | None],
+            Awaitable[None],
+        ]
+        | None = None,
+        on_cleanup_hook: Callable[[ExecutionRecord], Awaitable[None]] | None = None,
     ) -> None:
         t0 = time.perf_counter()
         run_id = exec_record.run_id
+        latest_report: ExecutionReport | None = None
+        comparison: SnapshotComparisonResult | None = None
         try:
+            is_monitor_run = (
+                exec_record.trigger_type != TriggerType.MANUAL
+                or (
+                    exec_record.trigger_id is not None
+                    and exec_record.trigger_id.startswith("mon_")
+                )
+            )
+            if is_monitor_run:
+                await self.event_manager.emit(
+                    run_id,
+                    RunEventType.MONITOR_DISPATCHED,
+                    "monitor_trigger",
+                    "succeeded",
+                    f"Dispatched monitor execution for '{wf_record.name}'",
+                    metadata={
+                        "workflow_id": wf_record.id,
+                        "monitor_id": exec_record.trigger_id,
+                        "trigger_type": exec_record.trigger_type.value,
+                    },
+                )
+                await self.event_manager.emit(
+                    run_id,
+                    RunEventType.MONITOR_VALIDATED,
+                    "monitor_validation",
+                    "succeeded",
+                    "Verified recurring authorization, lock, and execution limits",
+                    metadata={"monitor_id": exec_record.trigger_id},
+                )
             await self.event_manager.emit(
                 run_id,
                 RunEventType.EXECUTION_QUEUED,
                 "trigger",
                 "succeeded",
-                f"Authorized manual execution of '{wf_record.name}' v{wf_record.version}",
+                f"Authorized execution of '{wf_record.name}' v{wf_record.version}",
                 metadata={
                     "workflow_id": wf_record.id,
                     "trigger_type": exec_record.trigger_type.value,
@@ -843,18 +895,36 @@ class EchoOrchestrator:
 
             # Historical snapshot comparison & Reporter Agent (tracked independently; never invalidates execution)
             try:
-                report_mode = (
-                    ReportMode.AI
-                    if wf_record.definition.reporting.enabled
-                    else ReportMode.AUTO
-                )
-                await self.reporting_service.generate_execution_report(
+                if reporting_policy == ReportingPolicyMode.EVERY_EXECUTION:
+                    report_mode = ReportMode.AI
+                elif reporting_policy in (
+                    ReportingPolicyMode.DETERMINISTIC_ONLY,
+                    ReportingPolicyMode.MANUAL_ONLY,
+                ):
+                    report_mode = ReportMode.DETERMINISTIC
+                elif reporting_policy in (
+                    ReportingPolicyMode.MEANINGFUL_CHANGES_ONLY,
+                    ReportingPolicyMode.CONDITIONS_SATISFIED,
+                ):
+                    pre_cmp = self.reporting_service.compare_execution_to_baseline(exec_record)
+                    has_changes = bool(
+                        pre_cmp.compatible and (pre_cmp.added or pre_cmp.modified or pre_cmp.removed)
+                    )
+                    report_mode = ReportMode.AI if has_changes else ReportMode.DETERMINISTIC
+                else:
+                    report_mode = (
+                        ReportMode.AI
+                        if wf_record.definition.reporting.enabled
+                        else ReportMode.AUTO
+                    )
+                latest_report = await self.reporting_service.generate_execution_report(
                     exec_record,
                     task_objective=wf_record.description or wf_record.name,
                     mode=report_mode,
                     regenerate=False,
                     emit_events=True,
                 )
+                comparison = latest_report.comparison if latest_report else None
             except Exception as report_exc:
                 logger.warning(
                     "Reporting stage encountered an error; browser execution state preserved",
@@ -863,6 +933,22 @@ class EchoOrchestrator:
                         "error": str(report_exc)[:300],
                     },
                 )
+                try:
+                    comparison = self.reporting_service.compare_execution_to_baseline(exec_record)
+                except Exception:
+                    comparison = None
+
+            if post_execution_hook is not None:
+                try:
+                    await post_execution_hook(exec_record, comparison, latest_report)
+                except Exception as hook_exc:
+                    logger.warning(
+                        "Post-execution monitoring hook failed cleanly",
+                        extra={
+                            "execution_id": exec_record.execution_id,
+                            "error": str(hook_exc)[:300],
+                        },
+                    )
 
             terminal_event = (
                 RunEventType.EXECUTION_COMPLETED
@@ -928,4 +1014,12 @@ class EchoOrchestrator:
                 duration_ms=exec_record.duration_ms,
             )
         finally:
+            if on_cleanup_hook is not None:
+                try:
+                    await on_cleanup_hook(exec_record)
+                except Exception as cleanup_exc:
+                    logger.warning(
+                        "Monitor cleanup hook error",
+                        extra={"execution_id": exec_record.execution_id, "error": str(cleanup_exc)[:200]},
+                    )
             await self.event_manager.close_run(run_id)

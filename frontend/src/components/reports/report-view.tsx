@@ -10,7 +10,7 @@ import {
   Download,
   ExternalLink,
   FileText,
-  Globe,
+  Link2,
   Loader2,
   RefreshCw,
 } from "lucide-react";
@@ -43,21 +43,21 @@ function formatCleanTitle(raw: string): string {
   return raw.replace(/\s*(?:[—–-]\s*)?Execution Report$/i, "").trim() || raw;
 }
 
-function formatCategoryBadge(category: ReportFinding["category"]): {
+function formatFindingEyebrow(category: ReportFinding["category"]): {
   label: string;
-  variant: "default" | "secondary" | "info" | "warning" | "success";
+  colorClass: string;
 } {
   switch (category) {
     case "change":
-      return { label: "Change Detected", variant: "info" };
+      return { label: "New finding", colorClass: "text-accent-text" };
     case "recovery":
-      return { label: "Self-Healing", variant: "success" };
+      return { label: "Self-healing", colorClass: "text-status-success" };
     case "warning":
-      return { label: "Warning", variant: "warning" };
+      return { label: "Warning", colorClass: "text-status-warning" };
     case "completion":
-      return { label: "Completed", variant: "secondary" };
+      return { label: "Completed", colorClass: "text-ink-muted" };
     default:
-      return { label: "Collected", variant: "secondary" };
+      return { label: "New finding", colorClass: "text-accent-text" };
   }
 }
 
@@ -108,12 +108,14 @@ export function ReportView({
   loading,
   generating,
   error,
+  hideTitle = false,
   onGenerateAiReport,
 }: {
   report: ExecutionReport | null;
   loading: boolean;
   generating: boolean;
   error: string | null;
+  hideTitle?: boolean;
   onGenerateAiReport: (regenerate: boolean) => void;
 }) {
   const { notify } = useToast();
@@ -171,130 +173,124 @@ export function ReportView({
     <article
       aria-label="Execution report"
       data-testid="execution-report-view"
-      className="space-y-4 rounded-panel border border-border bg-surface p-6"
+      className="space-y-6"
     >
-      <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-start">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={isAi ? "default" : "secondary"} className="gap-1">
-              {isAi ? (
-                <Bot className="h-3 w-3" aria-hidden="true" />
-              ) : (
-                <FileText className="h-3 w-3" aria-hidden="true" />
-              )}
-              <span>{isAi ? "AI Report" : "Execution Summary"}</span>
+      <section aria-label="Reporter summary" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isAi ? (
+              <Bot className="h-4 w-4 text-accent-text" aria-hidden="true" />
+            ) : (
+              <FileText className="h-4 w-4 text-accent-text" aria-hidden="true" />
+            )}
+            <h3 className="text-[15.5px] font-semibold text-ink-primary">
+              Reporter summary
+            </h3>
+            <Badge variant={isAi ? "default" : "secondary"}>
+              {isAi ? "AI" : "Verified"}
             </Badge>
             <span className="text-[12px] text-ink-muted tabular-nums">
               {formatTimestamp(report.generated_at)}
               {report.duration_ms > 0 ? ` · ${formatDurationMs(report.duration_ms)}` : ""}
             </span>
           </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button variant="ghost" size="sm" onClick={() => void handleCopyMarkdown()}>
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>Copy</span>
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => handleExport("md")}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Export</span>
+            </Button>
+            <Button
+              size="sm"
+              variant={isAi ? "outline" : "default"}
+              disabled={generating}
+              onClick={() => onGenerateAiReport(true)}
+              data-testid="generate-ai-report-btn"
+            >
+              {generating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {generating
+                  ? "Analyzing..."
+                  : isAi
+                    ? "Regenerate AI Report"
+                    : "Generate AI Report"}
+              </span>
+            </Button>
+          </div>
+        </div>
+
+        {!hideTitle ? (
           <h2 className="text-[22px] font-semibold tracking-[-0.015em] text-ink-primary">
             {cleanTitle}
           </h2>
-        </div>
+        ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void handleCopyMarkdown()}>
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>Copy</span>
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => handleExport("md")}>
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Export</span>
-          </Button>
-          <Button
-            size="sm"
-            variant={isAi ? "outline" : "default"}
-            disabled={generating}
-            onClick={() => onGenerateAiReport(true)}
-            data-testid="generate-ai-report-btn"
-          >
-            {generating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
+        {report.error_message ? (
+          <div className="flex items-start gap-2 rounded-button border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 text-[12.5px] text-ink-primary">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" aria-hidden="true" />
             <span>
-              {generating
-                ? "Analyzing..."
-                : isAi
-                  ? "Regenerate AI Report"
-                  : "Generate AI Report"}
+              AI reporting could not run ({report.error_message}); showing verified summary instead.
             </span>
-          </Button>
-        </div>
-      </div>
+          </div>
+        ) : null}
 
-      {report.error_message ? (
-        <div className="flex items-start gap-2 rounded-button border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 text-[12.5px] text-ink-primary">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" aria-hidden="true" />
-          <span>
-            AI reporting could not run ({report.error_message}); showing verified summary instead.
-          </span>
-        </div>
-      ) : null}
-
-      <div className="space-y-1.5 rounded-button border border-border bg-app px-5 py-4">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
-          What happened
-        </p>
-        <p className="max-w-4xl text-[16px] leading-7 text-ink-primary sm:text-[17px]">
+        <p className="max-w-3xl text-[15px] leading-7 text-ink-secondary">
           {report.executive_summary}
         </p>
-      </div>
+      </section>
 
       {report.key_findings.length > 0 ? (
-        <div className="space-y-2.5 pt-1">
-          <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
-            Key Findings ({report.key_findings.length})
+        <section aria-label="Key findings" className="space-y-3.5 border-t border-border pt-6">
+          <h3 className="text-[15.5px] font-semibold text-ink-primary">
+            Key findings
           </h3>
-          <ul
-            className={
-              report.key_findings.length > 1
-                ? "grid grid-cols-1 gap-3 md:grid-cols-2"
-                : "grid grid-cols-1 gap-3"
-            }
-          >
+          <ul className="space-y-3">
             {report.key_findings.map((finding) => {
-              const cat = formatCategoryBadge(finding.category);
+              const eyebrow = formatFindingEyebrow(finding.category);
               const safeUrls = finding.source_urls.filter(isSafeHttpUrl);
               return (
                 <li
                   key={finding.id}
-                  className="space-y-2 rounded-button border border-border bg-app p-4"
+                  className="space-y-1.5 rounded-panel border border-border bg-surface p-5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[15.5px] font-semibold text-ink-primary">
-                      {finding.title}
-                    </span>
-                    <Badge variant={cat.variant}>{cat.label}</Badge>
-                  </div>
+                  <span className={`block text-[12.5px] font-medium ${eyebrow.colorClass}`}>
+                    {eyebrow.label}
+                  </span>
+                  <p className="text-[16px] font-semibold tracking-[-0.01em] text-ink-primary">
+                    {finding.title}
+                  </p>
                   <p className="text-[14px] leading-relaxed text-ink-secondary">
                     {finding.description}
                   </p>
                   {finding.uncertainty ? (
-                    <p className="text-[12.5px] text-status-warning">
+                    <p className="pt-0.5 text-[12.5px] text-status-warning">
                       Note: {finding.uncertainty}
                     </p>
                   ) : null}
                   {safeUrls.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[12.5px]">
+                    <div className="flex flex-wrap items-center gap-3 pt-1 text-[12.5px] text-ink-muted">
                       {safeUrls.map((url) => (
                         <a
                           key={url}
                           href={url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-accent-text hover:underline"
+                          className="inline-flex items-center gap-1.5 hover:text-accent-text hover:underline"
                         >
-                          <Globe className="h-3 w-3" aria-hidden="true" />
+                          <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span className="max-w-md truncate">{formatCompactUrl(url)}</span>
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
                         </a>
                       ))}
                     </div>
@@ -303,11 +299,11 @@ export function ReportView({
               );
             })}
           </ul>
-        </div>
+        </section>
       ) : null}
 
       {report.incomplete_work.length > 0 || report.warnings.length > 0 ? (
-        <div className="rounded-button border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 text-[14px]">
+        <div className="rounded-panel border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 text-[14px]">
           <p className="font-semibold text-ink-primary">Attention Needed</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-ink-secondary">
             {report.incomplete_work.map((item, idx) => (
@@ -321,10 +317,8 @@ export function ReportView({
       ) : null}
 
       {report.recommended_next_steps.length > 0 ? (
-        <div className="space-y-1.5 text-[14px] text-ink-secondary">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-muted">
-            Next Steps
-          </p>
+        <div className="space-y-1.5 border-t border-border pt-5 text-[14px] text-ink-secondary">
+          <p className="text-[13px] font-semibold text-ink-primary">Next steps</p>
           <ul className="list-disc space-y-1 pl-5">
             {report.recommended_next_steps.map((step, idx) => (
               <li key={idx}>{step}</li>
@@ -334,7 +328,7 @@ export function ReportView({
       ) : null}
 
       {report.accomplishments.length > 0 ? (
-        <details className="rounded-button border border-border bg-app px-4 py-3 text-[13.5px]">
+        <details className="rounded-panel border border-border bg-surface px-4 py-3 text-[13.5px]">
           <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink-primary">
             Steps performed ({report.accomplishments.length} completed)
           </summary>
@@ -353,15 +347,15 @@ export function ReportView({
       ) : null}
 
       {report.source_references.filter(isSafeHttpUrl).length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-[12px] text-ink-muted">
-          <span className="font-medium text-ink-secondary">Sources:</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-4 text-[12.5px] text-ink-muted">
+          <span className="font-medium text-ink-secondary">Sources checked:</span>
           {report.source_references.filter(isSafeHttpUrl).map((url) => (
             <a
               key={url}
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-accent-text hover:underline"
+              className="inline-flex items-center gap-1 hover:text-accent-text hover:underline"
             >
               <span>{formatCompactUrl(url)}</span>
               <ExternalLink className="h-3 w-3" aria-hidden="true" />

@@ -381,6 +381,39 @@ class SQLiteExecutionRepository(_SQLiteMixin):
             )
         return items
 
+    def list_by_monitor(self, monitor_id: str, *, limit: int = 50) -> list[ExecutionSummaryItem]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM executions WHERE trigger_id = ? ORDER BY started_at DESC LIMIT ?;",
+                (monitor_id, limit),
+            ).fetchall()
+
+        items: list[ExecutionSummaryItem] = []
+        for row in rows:
+            outputs = json.loads(row["extracted_outputs_json"])
+            items.append(
+                ExecutionSummaryItem(
+                    execution_id=row["execution_id"],
+                    run_id=row["run_id"],
+                    workflow_id=row["workflow_id"],
+                    workflow_name=row["workflow_name"],
+                    workflow_version=row["workflow_version"],
+                    trigger_type=TriggerType(row["trigger_type"]),
+                    execution_mode=ExecutionMode(row["execution_mode"]),
+                    status=ExecutionStatus(row["status"]),
+                    started_at=datetime.fromisoformat(row["started_at"]),
+                    completed_at=datetime.fromisoformat(row["completed_at"])
+                    if row["completed_at"]
+                    else None,
+                    duration_ms=row["duration_ms"],
+                    completed_step_count=row["completed_step_count"],
+                    total_steps=row["total_steps"],
+                    output_count=len(outputs),
+                    snapshot_id=row["snapshot_id"],
+                )
+            )
+        return items
+
     def count_active(self) -> int:
         with self._connect() as conn:
             row = conn.execute(

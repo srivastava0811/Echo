@@ -25,6 +25,15 @@ vi.mock("@/services/health-service", () => ({
   getBackendHealth: vi.fn().mockRejectedValue(new Error("Offline")),
 }));
 
+vi.mock("@/services/notifications-service", () => ({
+  notificationsService: {
+    unreadCount: vi.fn().mockResolvedValue({ unread_count: 0 }),
+    list: vi.fn().mockResolvedValue({ items: [], total: 0, unread_count: 0 }),
+    markRead: vi.fn(),
+    markAllRead: vi.fn(),
+  },
+}));
+
 describe("AppShell Sidebar navigation & Obsidian Studio labels", () => {
   it("renders functional Workspace/System links, omits dev phase labels, and persists collapse state", () => {
     window.localStorage.clear();
@@ -46,16 +55,23 @@ describe("AppShell Sidebar navigation & Obsidian Studio labels", () => {
       "href",
       "/workflows"
     );
+    expect(screen.getByRole("link", { name: "Monitoring" })).toHaveAttribute(
+      "href",
+      "/monitoring"
+    );
     expect(screen.getByRole("link", { name: "Executions" })).toHaveAttribute(
       "href",
       "/executions"
+    );
+    expect(screen.getByRole("link", { name: "Analytics" })).toHaveAttribute(
+      "href",
+      "/analytics"
     );
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
       "/settings"
     );
 
-    expect(screen.queryByText("Analytics")).not.toBeInTheDocument();
     expect(screen.queryByText(/Phase 1\.5/i)).not.toBeInTheDocument();
     expect(screen.getByText("Echo Studio")).toBeInTheDocument();
 

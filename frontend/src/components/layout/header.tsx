@@ -13,6 +13,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { Breadcrumbs, type BreadcrumbSegment } from "@/components/shared/breadcrumbs";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useHealth } from "@/hooks/use-health";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,23 @@ function buildBreadcrumbs(pathname: string): BreadcrumbSegment[] {
       { label: "Executions", href: "/executions" },
       { label: decodeURIComponent(rawId) },
     ];
+  }
+  if (pathname === "/monitoring") {
+    return [{ label: "Workspace" }, { label: "Monitoring" }];
+  }
+  if (pathname.startsWith("/monitoring/")) {
+    const rawId = pathname.slice("/monitoring/".length);
+    return [
+      { label: "Workspace" },
+      { label: "Monitoring", href: "/monitoring" },
+      { label: decodeURIComponent(rawId) },
+    ];
+  }
+  if (pathname === "/notifications") {
+    return [{ label: "Workspace" }, { label: "Notifications" }];
+  }
+  if (pathname === "/analytics") {
+    return [{ label: "Workspace" }, { label: "Analytics" }];
   }
   if (pathname === "/settings") {
     return [{ label: "System" }, { label: "Settings" }];
@@ -155,6 +173,8 @@ export function Header() {
             );
           })}
         </div>
+
+        <NotificationBell />
 
         {pathname !== "/settings" ? (
           <Tooltip label="Settings" side="bottom">

@@ -37,7 +37,11 @@ export type RunEventType =
   | "comparison.completed"
   | "report.started"
   | "report.completed"
-  | "report.failed";
+  | "report.failed"
+  | "monitor.dispatched"
+  | "monitor.validated"
+  | "condition.evaluated"
+  | "notification.generated";
 
 export interface ExecutionEvent {
   id: string;
@@ -220,5 +224,64 @@ export const SIMPLIFIED_RECOVERY_BRANCH_STAGES: SimplifiedStageDefinition[] = [
     role: "Validate & continue safely",
     kind: "approval",
     nodeIds: ["recovery_human_approval"],
+  },
+];
+
+export const MONITORING_PIPELINE_NODES: PipelineNodeDefinition[] = [
+  { id: "monitor_trigger", label: "Scheduled Trigger", role: "Dispatch authorized schedule", kind: "orchestrator", phase: "phase2" },
+  { id: "monitor_validation", label: "Monitor Validation", role: "Check lock, policy & limits", kind: "validation", phase: "phase2" },
+  { id: "playwright_browser", label: "Browser Session", role: "Launch Chromium", kind: "browser", phase: "phase2" },
+  { id: "step_runner", label: "Browser Actions", role: "Run automation steps", kind: "browser", phase: "phase2" },
+  { id: "outcome_validation", label: "Verify Outcome", role: "Check page results", kind: "validation", phase: "phase2" },
+  { id: "snapshot_capture", label: "Save Snapshot", role: "Record baseline snapshot", kind: "artifact", phase: "phase2" },
+  { id: "snapshot_comparison", label: "Historical Diff", role: "Compare against baseline", kind: "validation", phase: "phase2" },
+  { id: "condition_evaluator", label: "Condition Rules", role: "Evaluate numeric & diff rules", kind: "validation", phase: "phase2" },
+  { id: "reporter_agent", label: "Reporter Agent", role: "Synthesize findings", kind: "agent", phase: "phase2" },
+  { id: "notification_manager", label: "Notifications", role: "Emit deduplicated alerts", kind: "artifact", phase: "phase2" },
+  { id: "summary_report", label: "Complete", role: "Update monitor state & summary", kind: "artifact", phase: "phase2" },
+];
+
+export const SIMPLIFIED_MONITORING_STAGES: SimplifiedStageDefinition[] = [
+  {
+    id: "stage_mon_trigger",
+    label: "Trigger",
+    role: "Validate schedule & lock",
+    kind: "orchestrator",
+    nodeIds: ["monitor_trigger", "monitor_validation", "trigger", "input_validation", "permission_check"],
+  },
+  {
+    id: "stage_mon_execute",
+    label: "Execute",
+    role: "Run actions in Chromium",
+    kind: "browser",
+    nodeIds: ["playwright_browser", "step_runner"],
+  },
+  {
+    id: "stage_mon_compare",
+    label: "Compare",
+    role: "Snapshot & evaluate rules",
+    kind: "validation",
+    nodeIds: ["outcome_validation", "output_extraction", "snapshot_capture", "snapshot_comparison", "condition_evaluator"],
+  },
+  {
+    id: "stage_mon_report",
+    label: "Report",
+    role: "Reporter Agent (conditional)",
+    kind: "agent",
+    nodeIds: ["reporter_agent"],
+  },
+  {
+    id: "stage_mon_notify",
+    label: "Notify",
+    role: "Alert on real changes",
+    kind: "artifact",
+    nodeIds: ["notification_manager"],
+  },
+  {
+    id: "stage_mon_complete",
+    label: "Complete",
+    role: "Finalize monitor run",
+    kind: "artifact",
+    nodeIds: ["summary_report"],
   },
 ];

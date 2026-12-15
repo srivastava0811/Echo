@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     playwright_navigation_timeout_ms: int = 15000
     max_concurrent_executions: int = 1
 
+    # Phase 4 Autonomous Monitoring & Scheduling settings
+    enable_scheduler: bool = True
+    min_external_interval_minutes: int = 15
+
     @field_validator(
         "frontend_origins",
         "allowed_demo_origins",

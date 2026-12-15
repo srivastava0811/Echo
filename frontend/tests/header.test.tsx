@@ -8,6 +8,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/recordings",
 }));
 
+vi.mock("@/services/notifications-service", () => ({
+  notificationsService: {
+    unreadCount: vi.fn().mockResolvedValue({ unread_count: 0 }),
+    list: vi.fn().mockResolvedValue({ items: [], total: 0, unread_count: 0 }),
+    markRead: vi.fn(),
+    markAllRead: vi.fn(),
+  },
+}));
+
 vi.mock("next/link", () => ({
   default: ({
     href,

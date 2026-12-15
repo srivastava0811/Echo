@@ -97,6 +97,20 @@ describe("Phase 3 Results, Reporter, Comparison, and Recovery UI", () => {
     expect(screen.getByText("Echo Dock Pro")).toBeInTheDocument();
     expect(screen.getByText(/AeroBook Pro/)).toBeInTheDocument();
     expect(screen.getByText(/\(-25, -2.08%\)/)).toBeInTheDocument();
+
+    const noChanges: SnapshotComparisonResult = {
+      compatible: true,
+      baseline_execution_id: "exec_prev",
+      current_execution_id: "exec_curr_2",
+      added: [],
+      removed: [],
+      modified: [],
+      unchanged_count: 3,
+      summary_text: "No changes detected compared to baseline.",
+    };
+    render(<ComparisonResultPanel comparison={noChanges} />);
+    expect(screen.getByText("No changes since previous run")).toBeInTheDocument();
+    expect(screen.getByText("Everything matches your previous run")).toBeInTheDocument();
   });
 
   it("renders Reporter Agent report, filters unsafe URLs, and supports Generate AI Report", () => {

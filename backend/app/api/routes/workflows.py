@@ -53,13 +53,24 @@ def update_workflow(
     patch: WorkflowPatchRequest,
     request: Request,
 ) -> WorkflowRecord:
-    """Apply permitted workflow edits (invalidates approval if execution-relevant)."""
-    return request.app.state.workflow_repo.update(workflow_id, patch)
+    """Apply permitted workflow edits (invalidates approval & dependent monitor authorizations)."""
+    prev = request.app.state.workflow_repo.get_by_id(workflow_id)
+    updated = request.app.state.workflow_repo.update(workflow_id, patch)
+    if prev is not None and updated.approval_hash != prev.approval_hash:
+        request.app.state.monitoring_manager.invalidate_monitors_for_workflow(
+            workflow_id,
+            "Workflow definition changed after monitor authorization; review required.",
+        )
+    return updated
 
 
 @router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workflow(workflow_id: str, request: Request) -> Response:
-    """Delete a saved workflow permanently."""
+    """Delete a saved workflow permanently and disable dependent monitors."""
+    request.app.state.monitoring_manager.invalidate_monitors_for_workflow(
+        workflow_id,
+        "Underlying workflow was deleted.",
+    )
     deleted = request.app.state.workflow_repo.delete_by_id(workflow_id)
     if not deleted:
         raise AppError(
@@ -88,8 +99,13 @@ def reject_workflow(
     request: Request,
     _payload: WorkflowRejectRequest | None = None,
 ) -> WorkflowRecord:
-    """Reject a workflow draft and revoke approval."""
-    return request.app.state.workflow_repo.reject(workflow_id)
+    """Reject a workflow draft, revoke approval, and pause dependent monitors."""
+    rejected = request.app.state.workflow_repo.reject(workflow_id)
+    request.app.state.monitoring_manager.invalidate_monitors_for_workflow(
+        workflow_id,
+        "Workflow approval was revoked; recurring monitoring requires re-approval.",
+    )
+    return rejected
 
 
 @router.post(

@@ -391,7 +391,7 @@ describe("Phase 2.5 Obsidian Studio Canvas, Review, and Execution", () => {
     expect(screen.getByTestId("studio-stage-indicator")).toBeInTheDocument();
     expect(screen.getByTestId("result-card-products")).toBeInTheDocument();
 
-    const canvasTab = screen.getByRole("tab", { name: /Agent Activity/i });
+    const canvasTab = screen.getByRole("tab", { name: /Trace/i });
     fireEvent.mouseDown(canvasTab, { button: 0, ctrlKey: false });
     fireEvent.click(canvasTab);
     expect(await screen.findByTestId("agent-execution-canvas")).toBeInTheDocument();
