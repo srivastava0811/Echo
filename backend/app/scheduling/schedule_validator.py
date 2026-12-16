@@ -58,11 +58,11 @@ def validate_schedule_for_origins(
         )
         if schedule.interval_seconds is not None:
             if schedule.interval_seconds < 60 * min_external_interval_minutes:
-                if not allows_short_intervals or schedule.interval_seconds not in (30, 60):
+                if not allows_short_intervals or schedule.interval_seconds not in (15, 30, 60):
                     raise AppError(
                         code="SCHEDULE_FREQUENCY_RESTRICTED",
                         message=(
-                            "High-frequency demo intervals (30s or 60s) are only permitted "
+                            "High-frequency demo intervals (15s, 30s or 60s) are only permitted "
                             "for authorized local demonstration websites, Hugging Face, Hacker News and Yahoo Finance."
                         ),
                         status_code=422,

@@ -296,10 +296,13 @@ describe("Phase 4 Monitoring, Notifications, Analytics & Canvas UI", () => {
   });
 
   it.each([
+    { site: "Hugging Face", origin: "https://huggingface.co", seconds: 15 },
     { site: "Hugging Face", origin: "https://huggingface.co", seconds: 30 },
     { site: "Hugging Face", origin: "https://huggingface.co", seconds: 60 },
+    { site: "Hacker News", origin: "https://news.ycombinator.com", seconds: 15 },
     { site: "Hacker News", origin: "https://news.ycombinator.com", seconds: 30 },
     { site: "Hacker News", origin: "https://news.ycombinator.com", seconds: 60 },
+    { site: "Yahoo Finance", origin: "https://finance.yahoo.com", seconds: 15 },
     { site: "Yahoo Finance", origin: "https://finance.yahoo.com", seconds: 30 },
     { site: "Yahoo Finance", origin: "https://finance.yahoo.com", seconds: 60 },
   ])("saves a $site monitor at $seconds seconds with sufficient hourly capacity", async ({ site, origin, seconds }) => {
@@ -321,6 +324,27 @@ describe("Phase 4 Monitoring, Notifications, Analytics & Canvas UI", () => {
       schedule: expect.objectContaining({ interval_seconds: seconds }),
       execution_policy: expect.objectContaining({ max_runs_per_hour: 3600 / seconds }),
     })));
+  });
+
+  it("creates and reopens a fifteen-second Hugging Face monitor", async () => {
+    const workflow = structuredClone(SAMPLE_WORKFLOW);
+    workflow.definition.permissions.allowed_origins = ["https://huggingface.co"];
+    const monitor = structuredClone(SAMPLE_MONITOR);
+    monitor.schedule.interval_seconds = 15;
+    monitor.execution_policy.max_runs_per_hour = 240;
+    const create = vi.spyOn(monitorsService, "create").mockResolvedValue(monitor);
+    const props = { open: true, workflow, onClose: vi.fn(), onSaved: vi.fn() };
+    const { rerender } = render(<MonitorConfigDialog {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Every 15s (Demo)" }));
+    fireEvent.click(screen.getByTestId("recurring-auth-checkbox"));
+    fireEvent.click(screen.getByTestId("save-monitor-btn"));
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      schedule: expect.objectContaining({ interval_seconds: 15, interval_minutes: null, is_demo_interval: true }),
+      execution_policy: expect.objectContaining({ max_runs_per_hour: 240 }),
+    })));
+    rerender(<MonitorConfigDialog {...props} existingMonitor={monitor} />);
+    expect(screen.getByRole("button", { name: "Every 15s (Demo)" }).className).toContain("border-accent");
+    expect(screen.getByTestId("human-schedule-summary")).toHaveTextContent("every 15 seconds");
   });
 
   it("renders NotificationBell unread count, opens dropdown, and marks read", async () => {

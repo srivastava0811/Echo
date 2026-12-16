@@ -36,7 +36,7 @@ class ScheduleConfig(BaseModel):
     schedule_type: Phase4ScheduleType
     preset: str | None = Field(default=None, max_length=64)
     interval_minutes: int | None = Field(default=None, ge=1, le=43200)
-    interval_seconds: int | None = Field(default=None, ge=30, le=86400)
+    interval_seconds: int | None = Field(default=None, ge=15, le=86400)
     run_at: datetime | None = None
     local_time_hhmm: str | None = Field(default="09:00", max_length=5)
     days_of_week: list[int] = Field(default_factory=list)
@@ -80,9 +80,9 @@ class ScheduleConfig(BaseModel):
                 raise ValueError("one_time schedule requires run_at timestamp.")
         elif self.schedule_type == Phase4ScheduleType.INTERVAL:
             if self.interval_seconds is not None:
-                if self.interval_seconds not in (30, 60) and self.interval_minutes is None:
+                if self.interval_seconds not in (15, 30, 60) and self.interval_minutes is None:
                     raise ValueError(
-                        "Sub-minute demo intervals must be explicitly 30s or 60s, or specify interval_minutes."
+                        "Demo intervals must be explicitly 15s, 30s or 60s, or specify interval_minutes."
                     )
             elif self.interval_minutes is None:
                 raise ValueError("interval schedule requires interval_minutes or demo interval_seconds.")

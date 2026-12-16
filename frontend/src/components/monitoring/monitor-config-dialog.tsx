@@ -42,6 +42,7 @@ const WEEKDAYS = [
 ];
 
 type FrequencyPreset =
+  | "demo_15s"
   | "demo_30s"
   | "demo_60s"
   | "15m"
@@ -70,6 +71,9 @@ function buildHumanSummary(
         ? "when your numeric threshold is crossed"
         : "when meaningful changes or issues occur";
 
+  if (preset === "demo_15s") {
+    return `Echo will check this site every 15 seconds (${schedule.timezone}) and notify you ${condText}.`;
+  }
   if (preset === "demo_30s") {
     return `Echo will check this site every 30 seconds (${schedule.timezone}) and notify you ${condText}.`;
   }
@@ -178,7 +182,8 @@ export function MonitorConfigDialog({
       setNotifyOnFailure(existingMonitor.notification_preferences.notify_on_failure);
       setNotifyOnCompleted(existingMonitor.notification_preferences.notify_on_completed);
       setRecurringAuthorized(false);
-      if (existingMonitor.schedule.interval_seconds === 30) setPreset("demo_30s");
+      if (existingMonitor.schedule.interval_seconds === 15) setPreset("demo_15s");
+      else if (existingMonitor.schedule.interval_seconds === 30) setPreset("demo_30s");
       else if (existingMonitor.schedule.interval_seconds === 60) setPreset("demo_60s");
       else if (existingMonitor.schedule.schedule_type === "daily") {
         setPreset("daily");
@@ -234,7 +239,11 @@ export function MonitorConfigDialog({
     let is_demo_interval = false;
     let run_at: string | null = null;
 
-    if (preset === "demo_30s") {
+    if (preset === "demo_15s") {
+      interval_seconds = 15;
+      interval_minutes = null;
+      is_demo_interval = true;
+    } else if (preset === "demo_30s") {
       interval_seconds = 30;
       interval_minutes = null;
       is_demo_interval = true;
@@ -304,7 +313,9 @@ export function MonitorConfigDialog({
           execution_policy: {
             ...existingMonitor.execution_policy,
             execution_mode: executionMode,
-            max_runs_per_hour: schedulePayload.interval_seconds === 30
+            max_runs_per_hour: schedulePayload.interval_seconds === 15
+              ? Math.max(240, existingMonitor.execution_policy.max_runs_per_hour)
+              : schedulePayload.interval_seconds === 30
               ? Math.max(120, existingMonitor.execution_policy.max_runs_per_hour)
               : schedulePayload.interval_seconds === 60
                 ? Math.max(60, existingMonitor.execution_policy.max_runs_per_hour)
@@ -333,7 +344,9 @@ export function MonitorConfigDialog({
             max_duration_seconds: 120,
             max_recovery_attempts: 2,
             max_consecutive_failures: 3,
-            max_runs_per_hour: allowDemoIntervals ? 120 : 12,
+            max_runs_per_hour: allowDemoIntervals
+              ? schedulePayload.interval_seconds === 15 ? 240 : 120
+              : 12,
             max_ai_calls_per_execution: 3,
           },
           conditions,
@@ -470,6 +483,7 @@ export function MonitorConfigDialog({
                 {[
                   ...(allowDemoIntervals
                     ? [
+                        { id: "demo_15s" as const, label: "Every 15s (Demo)" },
                         { id: "demo_30s" as const, label: "Every 30s (Demo)" },
                         { id: "demo_60s" as const, label: "Every 60s (Demo)" },
                       ]

@@ -114,7 +114,7 @@ class MonitorExecutionPolicy(BaseModel):
     max_duration_seconds: int = Field(default=120, ge=15, le=600)
     max_recovery_attempts: int = Field(default=2, ge=0, le=5)
     max_consecutive_failures: int = Field(default=3, ge=1, le=20)
-    max_runs_per_hour: int = Field(default=60, ge=1, le=120)
+    max_runs_per_hour: int = Field(default=60, ge=1, le=240)
     max_ai_calls_per_execution: int = Field(default=3, ge=0, le=10)
 
 

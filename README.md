@@ -236,8 +236,8 @@ Rechecked on **December 15, 2026**, on Windows with Python 3.11.9 and Node 26.13
 
 | Check | Result | What it establishes |
 |---|---|---|
-| Backend pytest | **95 passed** | API, compilation, permissions, recovery/reporting, real DOM extraction, scheduler behavior and historical comparisons |
-| Frontend Vitest | **46 passed** | Review/editing, monitoring refresh, change expansion and other workspace behavior using component/service fixtures |
+| Backend pytest | **107 passed** | API, compilation, permissions, recovery/reporting, real DOM extraction, scheduler behavior and historical comparisons |
+| Frontend Vitest | **50 passed** | Review/editing, monitoring refresh, change expansion and other workspace behavior using component/service fixtures |
 | Extension Vitest | **22 passed** | Recording state, sanitization, selectors and explicit extraction adapters, primarily in jsdom |
 | Frontend and extension TypeScript | **Both passed** | Type checking; this is not Python static analysis |
 | Frontend production and extension builds | **Passed earlier in the same development session** | Buildability; not rerun for this documentation-only edit |
